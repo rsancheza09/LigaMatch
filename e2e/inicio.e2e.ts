@@ -6,8 +6,8 @@ test("la página de inicio muestra el título y las categorías", async ({ page 
   await expect(page.getByText(/Fútbol sala|Futsal/i).first()).toBeVisible();
 });
 
-test("la API responde en /health a través del proxy de la web", async ({ request }) => {
-  const r = await request.get("/health");
+test("la API responde en /api/health", async ({ request }) => {
+  const r = await request.get("/api/health");
   expect(r.ok()).toBeTruthy();
   expect(await r.json()).toEqual({ status: "OK" });
 });

@@ -1,52 +1,32 @@
-import js from "@eslint/js";
-import reactHooks from "eslint-plugin-react-hooks";
-import globals from "globals";
-import tseslint from "typescript-eslint";
+import { dirname } from "path";
+import { fileURLToPath } from "url";
+import { FlatCompat } from "@eslint/eslintrc";
 
-export default tseslint.config(
-  {
-    ignores: [
-      "**/node_modules/**", "**/dist/**", "**/storybook-static/**",
-      "api/src/_db/migrations/**/*.js", "test-results/**", "playwright-report/**",
-    ],
-  },
-  js.configs.recommended,
-  ...tseslint.configs.recommended,
-  {
-    files: ["api/**/*.{ts,js}", "scripts/**/*.{js,mjs}", "*.{js,mjs,ts}", "web/*.{js,ts}"],
-    languageOptions: { globals: globals.node },
-  },
-  {
-    files: ["web/src/**/*.{ts,tsx}", "web/.storybook/**/*.{ts,tsx}"],
-    languageOptions: { globals: globals.browser },
-    plugins: { "react-hooks": reactHooks },
-    rules: {
-      "react-hooks/rules-of-hooks": "error",
-      "react-hooks/exhaustive-deps": "warn",
-    },
-  },
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+const compat = new FlatCompat({
+  baseDirectory: __dirname,
+});
+
+const eslintConfig = [
+  ...compat.extends("next/core-web-vitals", "next/typescript"),
+  { ignores: ["node_modules/**", ".next/**", ".next-e2e/**", "next-env.d.ts", "test-results/**", "playwright-report/**"] },
   {
     rules: {
       "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
     },
   },
   {
-    // Los modelos de Objection usan require() en relationMappings para evitar dependencias circulares.
-    files: ["api/src/models/**/*.ts"],
-    rules: { "@typescript-eslint/no-require-imports": "off" },
-  },
-  {
     // Aumenta los tipos globales de process.env.
-    files: ["api/environment.ts"],
+    files: ["lib/environment.ts"],
     rules: { "@typescript-eslint/no-namespace": "off" },
   },
   {
     // Las migraciones ya aplicadas no se reescriben.
-    files: ["api/src/_db/migrations/**"],
+    files: ["db/migraciones/**"],
     rules: { "prefer-const": "off" },
   },
-  {
-    files: ["**/*.cjs", "web/webpack*.js", "web/babel.config.js"],
-    rules: { "@typescript-eslint/no-require-imports": "off" },
-  },
-);
+];
+
+export default eslintConfig;

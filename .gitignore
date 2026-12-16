@@ -143,3 +143,11 @@ vite.config.ts.timestamp-*
 # Playwright
 test-results/
 playwright-report/
+
+# Next.js
+.next-e2e/
+next-env.d.ts
+.vercel
+
+# Archivos subidos en desarrollo (en producción van a Supabase Storage o Cloudinary)
+uploads/
