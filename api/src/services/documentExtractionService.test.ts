@@ -1,5 +1,5 @@
 /**
- * @group unit
+ * Pruebas unitarias (Vitest)
  */
 import {
   normalizeBirthDate,

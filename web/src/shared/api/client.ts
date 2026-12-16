@@ -2,10 +2,8 @@ import i18n from '@shared/i18n';
 
 /** Empty API_HOST uses same-origin requests (webpack-dev-server proxies to the API). */
 export const getApiBase = (): string => {
-  const fromEnv =
-    typeof process !== 'undefined' && typeof process.env?.API_HOST === 'string'
-      ? process.env.API_HOST.trim()
-      : '';
+  // Webpack (DefinePlugin) replaces `process.env.API_HOST` at build time; `process` itself does not exist in the browser.
+  const fromEnv = String(process.env.API_HOST ?? '').trim();
   if (fromEnv) {
     return fromEnv.replace(/\/$/, '');
   }

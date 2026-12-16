@@ -78,7 +78,7 @@ export function normalizeBirthDate(value: unknown): string | undefined {
     return raw;
   }
   // DD/MM/YYYY or DD-MM-YYYY (common in CR)
-  const dmy = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(raw);
+  const dmy = /^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$/.exec(raw);
   if (dmy) {
     const d = Number(dmy[1]);
     const m = Number(dmy[2]);
