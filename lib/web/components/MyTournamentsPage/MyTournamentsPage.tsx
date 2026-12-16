@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from '@shared/navegacion';
 
 import { AppBar } from '@components/AppBar';
-import { getMyTournaments } from '@shared/api/tournaments';
+import { esTorneoPro, getMyTournaments } from '@shared/api/tournaments';
 import type { Tournament } from '@shared/api/tournaments';
 
 const theme = createTheme({
@@ -164,7 +164,7 @@ export const MyTournamentsPage = (props: MyTournamentsPageProps = {}) => {
                             }}
                           />
                         )}
-                        {tournament.logoUrl || tournament.publicPageColors ? (
+                        {esTorneoPro(tournament) ? (
                           <Chip
                             label="PRO"
                             size="small"

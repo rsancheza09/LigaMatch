@@ -27,6 +27,7 @@ import { useNavigate } from '@shared/navegacion';
 import { AppBar } from '@components/AppBar';
 import type { Match } from '@shared/api/matches';
 import { getStatisticsForSport } from '@shared/constants/matchStatistics';
+import { esTorneoPro } from '@shared/api/tournaments';
 import type { StandingRow, StandingsByGroup, Tournament } from '@shared/api/tournaments';
 
 const logoUrl = '/ligamatch-logo.png';
@@ -121,7 +122,7 @@ export function PublicTournamentView({
   const sectionVisibility = customColors?.sectionVisibility ?? { matches: true, standings: true, topScorers: true, cards: true };
   const visibleSections = sectionOrder.filter((id) => sectionVisibility[id] !== false);
   const isSoccerFutsal = tournament.sport === 'soccer' || tournament.sport === 'futsal';
-  const tournamentIsPro = !!(tournament.logoUrl || tournament.publicPageColors);
+  const tournamentIsPro = esTorneoPro(tournament);
   /** When not PRO, public page shows only tournament info (hero) and standings */
   const sectionsToShow = tournamentIsPro ? visibleSections : ['standings'];
 
