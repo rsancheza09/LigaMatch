@@ -21,7 +21,14 @@ import { userRoutes } from './users/userRoutes';
  * Next.js le pasa cada petición de /api/* con `server.inject` (ver app/api/[...ruta]/route.ts).
  */
 export const crearServidor = async (): Promise<Hapi.Server> => {
-  const server = Hapi.server({ routes: { cors: false } }); // mismo origen que la web: no hace falta CORS
+  const server = Hapi.server({
+    routes: {
+      cors: false, // mismo origen que la web: no hace falta CORS
+      // Por defecto Hapi responde solo "Invalid request payload input" y no dice qué campo falló.
+      // Devolver el error de Joi tal cual nombra el campo (p. ej. "\"ageCategories[0].name\" is not allowed to be empty").
+      validate: { failAction: (_request, _h, err) => { throw err; } },
+    },
+  });
   await server.register([Inert, Vision]);
 
   const plugins: Plugin<void>[] = [

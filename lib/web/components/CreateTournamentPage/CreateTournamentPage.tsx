@@ -8,6 +8,7 @@ import {
   Container,
   FormControl,
   FormControlLabel,
+  FormHelperText,
   FormLabel,
   IconButton,
   InputLabel,
@@ -132,6 +133,41 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
 
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // Errores por campo: 'sport', 'name', 'endDate', 'cat:<id>:name', 'cat:<id>:minBirthYear', 'cat:<id>:maxBirthYear'
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const fieldError = (key: string) => fieldErrors[key];
+  const clearFieldError = (key: string) =>
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+
+  const validate = useCallback((): Record<string, string> => {
+    const errors: Record<string, string> = {};
+    const required = t('tournament.create.validation.required');
+    if (!sport) errors.sport = required;
+    if (!name.trim()) errors.name = required;
+    if (startDate && endDate && endDate < startDate) {
+      errors.endDate = t('tournament.create.validation.endBeforeStart');
+    }
+    if (categoryType === 'ages') {
+      const validYear = (y: number) => Number.isInteger(y) && y >= 1900 && y <= currentYear;
+      for (const c of ageCategories) {
+        if (!c.name.trim()) errors[`cat:${c.id}:name`] = required;
+        if (!validYear(c.minBirthYear)) {
+          errors[`cat:${c.id}:minBirthYear`] = t('tournament.create.validation.year', { year: currentYear });
+        }
+        if (!validYear(c.maxBirthYear)) {
+          errors[`cat:${c.id}:maxBirthYear`] = t('tournament.create.validation.year', { year: currentYear });
+        } else if (validYear(c.minBirthYear) && c.minBirthYear > c.maxBirthYear) {
+          errors[`cat:${c.id}:minBirthYear`] = t('tournament.create.validation.yearOrder');
+        }
+      }
+    }
+    return errors;
+  }, [t, sport, name, startDate, endDate, categoryType, ageCategories, currentYear]);
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -141,13 +177,23 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
         return;
       }
       setSubmitError('');
+      const errors = validate();
+      setFieldErrors(errors);
+      if (Object.keys(errors).length > 0) {
+        setSubmitError(t('tournament.create.validation.title'));
+        // Llevar al usuario al primer campo con error
+        requestAnimationFrame(() => {
+          document.querySelector<HTMLElement>('.Mui-error')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        });
+        return;
+      }
       setSubmitting(true);
       try {
         await createTournament({
+          name: name.trim(),
           sport,
           categoryType: categoryType === 'subcategories' ? 'none' : categoryType,
           tournamentType: categoryType === 'ages' ? 'ages' : 'open',
-          name,
           description: description || undefined,
           startDate: startDate || undefined,
           endDate: endDate || undefined,
@@ -157,7 +203,7 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
           ageCategories:
             categoryType === 'ages'
               ? ageCategories.map((c) => ({
-                  name: c.name,
+                  name: c.name.trim(),
                   minBirthYear: c.minBirthYear,
                   maxBirthYear: c.maxBirthYear,
                 }))
@@ -191,6 +237,7 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
       t,
       embedded,
       onClose,
+      validate,
     ]
   );
 
@@ -248,7 +295,7 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
                 </Typography>
               </Box>
 
-              <Box component="form" onSubmit={handleSubmit}>
+              <Box component="form" onSubmit={handleSubmit} noValidate>
                 {/* Sport selection */}
                 <Card
                   elevation={0}
@@ -263,12 +310,15 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
                     <Typography variant="subtitle1" fontWeight={600} gutterBottom>
                       {t('tournament.create.sport.title')}
                     </Typography>
-                    <FormControl fullWidth sx={{ mt: 1 }}>
+                    <FormControl fullWidth sx={{ mt: 1 }} error={!!fieldError('sport')}>
                       <InputLabel>{t('tournament.create.sport.select')}</InputLabel>
                       <Select
                         value={sport}
                         label={t('tournament.create.sport.select')}
-                        onChange={(e) => dispatch(setSport(e.target.value))}
+                        onChange={(e) => {
+                          dispatch(setSport(e.target.value));
+                          clearFieldError('sport');
+                        }}
                         required
                       >
                         {SPORTS.map(({ value, labelKey }) => (
@@ -277,6 +327,7 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
                           </MenuItem>
                         ))}
                       </Select>
+                      {fieldError('sport') && <FormHelperText>{fieldError('sport')}</FormHelperText>}
                     </FormControl>
                   </CardContent>
                 </Card>
@@ -335,9 +386,13 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
                             <TextField
                               label={t('tournament.create.ageCategories.name')}
                               value={cat.name}
-                              onChange={(e) =>
-                                updateAgeCategory(cat.id, 'name', e.target.value)
-                              }
+                              onChange={(e) => {
+                                updateAgeCategory(cat.id, 'name', e.target.value);
+                                clearFieldError(`cat:${cat.id}:name`);
+                              }}
+                              required
+                              error={!!fieldError(`cat:${cat.id}:name`)}
+                              helperText={fieldError(`cat:${cat.id}:name`)}
                               size="small"
                               sx={{ flex: { xs: '1 1 100%', sm: '1 1 200px' } }}
                             />
@@ -345,13 +400,13 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
                               label={t('tournament.create.ageCategories.minBirthYear')}
                               type="number"
                               value={cat.minBirthYear || ''}
-                              onChange={(e) =>
-                                updateAgeCategory(
-                                  cat.id,
-                                  'minBirthYear',
-                                  Number(e.target.value) || 0
-                                )
-                              }
+                              onChange={(e) => {
+                                updateAgeCategory(cat.id, 'minBirthYear', Number(e.target.value) || 0);
+                                clearFieldError(`cat:${cat.id}:minBirthYear`);
+                              }}
+                              required
+                              error={!!fieldError(`cat:${cat.id}:minBirthYear`)}
+                              helperText={fieldError(`cat:${cat.id}:minBirthYear`)}
                               inputProps={{ min: 1900, max: currentYear }}
                               size="small"
                               sx={{ flex: { xs: '1 1 80px', sm: '0 0 100px' } }}
@@ -360,13 +415,13 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
                               label={t('tournament.create.ageCategories.maxBirthYear')}
                               type="number"
                               value={cat.maxBirthYear || ''}
-                              onChange={(e) =>
-                                updateAgeCategory(
-                                  cat.id,
-                                  'maxBirthYear',
-                                  Number(e.target.value) || 0
-                                )
-                              }
+                              onChange={(e) => {
+                                updateAgeCategory(cat.id, 'maxBirthYear', Number(e.target.value) || 0);
+                                clearFieldError(`cat:${cat.id}:maxBirthYear`);
+                              }}
+                              required
+                              error={!!fieldError(`cat:${cat.id}:maxBirthYear`)}
+                              helperText={fieldError(`cat:${cat.id}:maxBirthYear`)}
                               inputProps={{ min: 1900, max: currentYear }}
                               size="small"
                               sx={{ flex: { xs: '1 1 80px', sm: '0 0 100px' } }}
@@ -413,8 +468,13 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
                       <TextField
                         label={t('tournament.create.general.name')}
                         value={name}
-                        onChange={(e) => dispatch(setName(e.target.value))}
+                        onChange={(e) => {
+                          dispatch(setName(e.target.value));
+                          clearFieldError('name');
+                        }}
                         required
+                        error={!!fieldError('name')}
+                        helperText={fieldError('name')}
                         fullWidth
                       />
                       <TextField
@@ -444,7 +504,12 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
                           label={t('tournament.create.general.endDate')}
                           type="date"
                           value={endDate}
-                          onChange={(e) => dispatch(setEndDate(e.target.value))}
+                          onChange={(e) => {
+                            dispatch(setEndDate(e.target.value));
+                            clearFieldError('endDate');
+                          }}
+                          error={!!fieldError('endDate')}
+                          helperText={fieldError('endDate')}
                           InputLabelProps={{ shrink: true }}
                           fullWidth
                         />

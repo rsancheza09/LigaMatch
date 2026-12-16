@@ -184,6 +184,13 @@
         "ages": "By age categories",
         "tournamentType": "By tournament type"
       },
+      "validation": {
+        "title": "Some fields are missing or invalid (marked in red).",
+        "required": "This field is required.",
+        "year": "Year between 1900 and {{year}}.",
+        "yearOrder": "The minimum year can't be greater than the maximum.",
+        "endBeforeStart": "The end date can't be before the start date."
+      },
       "ageCategories": {
         "title": "Age categories",
         "name": "Category name",

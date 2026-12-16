@@ -184,6 +184,13 @@
         "ages": "Por categorías de edad",
         "tournamentType": "Por tipo de torneo"
       },
+      "validation": {
+        "title": "Falta completar o corregir algunos campos (marcados en rojo).",
+        "required": "Este campo es obligatorio.",
+        "year": "Año entre 1900 y {{year}}.",
+        "yearOrder": "El año mínimo no puede ser mayor que el máximo.",
+        "endBeforeStart": "La fecha de fin no puede ser antes de la de inicio."
+      },
       "ageCategories": {
         "title": "Categorías por edad",
         "name": "Nombre de categoría",
