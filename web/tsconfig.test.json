@@ -1,8 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "jsx": "react-jsxdev",
-    "module": "nodenext",
-    "moduleResolution": "nodenext"
-  }
-}
