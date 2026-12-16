@@ -39,6 +39,7 @@ import { logout } from '@shared/store/slices/authSlice';
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from '@shared/api/notifications';
 import type { Notification } from '@shared/api/notifications';
 
+import { MOSTRAR_PLANES } from '@shared/constants/funciones';
 import { appBarGradient } from '@shared/theme';
 const logoUrl = '/ligamatch-logo.png';
 
@@ -49,12 +50,14 @@ export type AppBarProps = {
   backAriaLabel?: string;
 };
 
-const navItems = [
+const todosLosNavItems = [
   { path: '/', labelKey: 'app.nav.home', icon: HomeIcon, state: undefined },
   { path: '/dashboard', labelKey: 'app.nav.soccer', icon: SportsSoccerIcon, state: { section: 'exploreSoccer' } as const },
   { path: '/dashboard', labelKey: 'app.nav.futsal', icon: EmojiEventsIcon, state: { section: 'exploreFutsal' } as const },
   { path: '/#pricing', labelKey: 'app.nav.pricing', icon: CardMembershipIcon, state: undefined },
 ] as const;
+
+const navItems = todosLosNavItems.filter((item) => MOSTRAR_PLANES || item.path !== '/#pricing');
 
 export const AppBar = ({
   title,

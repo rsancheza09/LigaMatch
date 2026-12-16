@@ -21,6 +21,7 @@ import { useNavigate } from '@shared/navegacion';
 const EXCHANGE_RATE_API = 'https://cdn.moneyconvert.net/api/latest.json';
 
 import { AppBar } from '@components/AppBar';
+import { MOSTRAR_PLANES } from '@shared/constants/funciones';
 import type { RootState } from '@shared/store';
 
 const theme = appTheme;
@@ -178,21 +179,23 @@ export const HomePage = () => {
                     {t('auth.register.title')}
                   </Button>
                 )}
-                <Link
-                  component="button"
-                  variant="body2"
-                  onClick={scrollToPricing}
-                  sx={{
-                    cursor: 'pointer',
-                    mt: 1,
-                    display: 'block',
-                    color: 'primary.main',
-                    textDecoration: 'none',
-                    '&:hover': { textDecoration: 'underline' },
-                  }}
-                >
-                  {t('app.pricing.viewPlans')} →
-                </Link>
+                {MOSTRAR_PLANES && (
+                  <Link
+                    component="button"
+                    variant="body2"
+                    onClick={scrollToPricing}
+                    sx={{
+                      cursor: 'pointer',
+                      mt: 1,
+                      display: 'block',
+                      color: 'primary.main',
+                      textDecoration: 'none',
+                      '&:hover': { textDecoration: 'underline' },
+                    }}
+                  >
+                    {t('app.pricing.viewPlans')} →
+                  </Link>
+                )}
               </Box>
             </Box>
 
@@ -268,47 +271,121 @@ export const HomePage = () => {
             </Box>
 
             {/* Pricing */}
-            <Box id="pricing" sx={{ mb: { xs: 6, md: 8 }, scrollMarginTop: 80, overflow: 'visible' }}>
-              <Typography
-                variant="h4"
-                component="h2"
-                color="primary.main"
-                sx={{ textAlign: 'center', mb: 1 }}
-              >
-                {t('app.pricing.title')}
-              </Typography>
-              <Typography
-                variant="body1"
-                color="text.secondary"
-                sx={{ textAlign: 'center', mb: 4 }}
-              >
-                {t('app.pricing.subtitle')}
-              </Typography>
-              <Box
-                sx={{
-                  display: 'grid',
-                  gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' },
-                  gap: 3,
-                  maxWidth: 960,
-                  mx: 'auto',
-                  overflow: 'visible',
-                  pt: 2,
-                }}
-              >
-                {/* Free */}
-                <Card
-                  elevation={1}
+            {MOSTRAR_PLANES && (
+              <Box id="pricing" sx={{ mb: { xs: 6, md: 8 }, scrollMarginTop: 80, overflow: 'visible' }}>
+                <Typography
+                  variant="h4"
+                  component="h2"
+                  color="primary.main"
+                  sx={{ textAlign: 'center', mb: 1 }}
+                >
+                  {t('app.pricing.title')}
+                </Typography>
+                <Typography
+                  variant="body1"
+                  color="text.secondary"
+                  sx={{ textAlign: 'center', mb: 4 }}
+                >
+                  {t('app.pricing.subtitle')}
+                </Typography>
+                <Box
                   sx={{
-                    borderRadius: 2,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    border: '1px solid',
-                    borderColor: userPlan === 'free' ? 'primary.main' : 'divider',
-                    position: 'relative',
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' },
+                    gap: 3,
+                    maxWidth: 960,
+                    mx: 'auto',
                     overflow: 'visible',
+                    pt: 2,
                   }}
                 >
-                  {isLoggedIn && userPlan === 'free' && (
+                  {/* Free */}
+                  <Card
+                    elevation={1}
+                    sx={{
+                      borderRadius: 2,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      border: '1px solid',
+                      borderColor: userPlan === 'free' ? 'primary.main' : 'divider',
+                      position: 'relative',
+                      overflow: 'visible',
+                    }}
+                  >
+                    {isLoggedIn && userPlan === 'free' && (
+                      <Box
+                        component="span"
+                        sx={{
+                          position: 'absolute',
+                          top: -12,
+                          left: '50%',
+                          transform: 'translateX(-50%)',
+                          bgcolor: 'primary.main',
+                          color: 'white',
+                          px: 1.5,
+                          py: 0.5,
+                          borderRadius: 1,
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          whiteSpace: 'nowrap',
+                          zIndex: 1,
+                          boxShadow: 1,
+                        }}
+                      >
+                        {t('app.pricing.currentPlan')}
+                      </Box>
+                    )}
+                    <CardContent sx={{ flex: 1, py: 3, pt: isLoggedIn && userPlan === 'free' ? 4 : 3 }}>
+                      <Typography variant="h6" fontWeight={600} color="primary.main">
+                        {t('app.pricing.free.name')}
+                      </Typography>
+                      <Box sx={{ mt: 2, mb: 2 }}>
+                        <Typography component="span" variant="h4" fontWeight={700}>
+                          ${t('app.pricing.free.price')}
+                        </Typography>
+                        <Typography component="span" color="text.secondary">
+                          {t('app.pricing.free.priceUnit')}
+                        </Typography>
+                      </Box>
+                      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                        {t('app.pricing.free.perTournament')}
+                      </Typography>
+                      <Box component="ul" sx={{ m: 0, pl: 2.5, '& li': { mb: 0.5 } }}>
+                        {(t('app.pricing.free.features', { returnObjects: true }) as string[]).map(
+                          (f) => (
+                            <li key={f}>
+                              <Typography variant="body2">{f}</Typography>
+                            </li>
+                          )
+                        )}
+                      </Box>
+                      <Button
+                        variant="outlined"
+                        fullWidth
+                        sx={{ mt: 3 }}
+                        onClick={() => (isLoggedIn && userPlan === 'free' ? undefined : navigate('/register'))}
+                        disabled={isLoggedIn && userPlan === 'free'}
+                      >
+                        {isLoggedIn && userPlan === 'free'
+                          ? t('app.pricing.currentPlan')
+                          : t('app.pricing.free.cta')}
+                      </Button>
+                    </CardContent>
+                  </Card>
+
+                  {/* Pro */}
+                  <Card
+                    elevation={3}
+                    sx={{
+                      borderRadius: 2,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      border: '2px solid',
+                      borderColor: 'secondary.main',
+                      position: 'relative',
+                      overflow: 'visible',
+                    }}
+                  >
                     <Box
                       component="span"
                       sx={{
@@ -316,7 +393,7 @@ export const HomePage = () => {
                         top: -12,
                         left: '50%',
                         transform: 'translateX(-50%)',
-                        bgcolor: 'primary.main',
+                        bgcolor: 'secondary.main',
                         color: 'white',
                         px: 1.5,
                         py: 0.5,
@@ -327,237 +404,165 @@ export const HomePage = () => {
                         zIndex: 1,
                         boxShadow: 1,
                       }}
-                    >
-                      {t('app.pricing.currentPlan')}
-                    </Box>
-                  )}
-                  <CardContent sx={{ flex: 1, py: 3, pt: isLoggedIn && userPlan === 'free' ? 4 : 3 }}>
-                    <Typography variant="h6" fontWeight={600} color="primary.main">
-                      {t('app.pricing.free.name')}
-                    </Typography>
-                    <Box sx={{ mt: 2, mb: 2 }}>
-                      <Typography component="span" variant="h4" fontWeight={700}>
-                        ${t('app.pricing.free.price')}
-                      </Typography>
-                      <Typography component="span" color="text.secondary">
-                        {t('app.pricing.free.priceUnit')}
-                      </Typography>
-                    </Box>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                      {t('app.pricing.free.perTournament')}
-                    </Typography>
-                    <Box component="ul" sx={{ m: 0, pl: 2.5, '& li': { mb: 0.5 } }}>
-                      {(t('app.pricing.free.features', { returnObjects: true }) as string[]).map(
-                        (f) => (
-                          <li key={f}>
-                            <Typography variant="body2">{f}</Typography>
-                          </li>
-                        )
-                      )}
-                    </Box>
-                    <Button
-                      variant="outlined"
-                      fullWidth
-                      sx={{ mt: 3 }}
-                      onClick={() => (isLoggedIn && userPlan === 'free' ? undefined : navigate('/register'))}
-                      disabled={isLoggedIn && userPlan === 'free'}
-                    >
-                      {isLoggedIn && userPlan === 'free'
-                        ? t('app.pricing.currentPlan')
-                        : t('app.pricing.free.cta')}
-                    </Button>
-                  </CardContent>
-                </Card>
-
-                {/* Pro */}
-                <Card
-                  elevation={3}
-                  sx={{
-                    borderRadius: 2,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    border: '2px solid',
-                    borderColor: 'secondary.main',
-                    position: 'relative',
-                    overflow: 'visible',
-                  }}
-                >
-                  <Box
-                    component="span"
-                    sx={{
-                      position: 'absolute',
-                      top: -12,
-                      left: '50%',
-                      transform: 'translateX(-50%)',
-                      bgcolor: 'secondary.main',
-                      color: 'white',
-                      px: 1.5,
-                      py: 0.5,
-                      borderRadius: 1,
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      whiteSpace: 'nowrap',
-                      zIndex: 1,
-                      boxShadow: 1,
-                    }}
-                  >
-                    {isLoggedIn && userPlan === 'pro'
-                      ? t('app.pricing.currentPlan')
-                      : t('app.pricing.pro.popular')}
-                  </Box>
-                  <CardContent sx={{ flex: 1, py: 3, pt: 4 }}>
-                    <Typography variant="h6" fontWeight={600} color="primary.main">
-                      {t('app.pricing.pro.name')}
-                    </Typography>
-                    <Box sx={{ mt: 2, mb: 2 }}>
-                      <Typography component="span" variant="h4" fontWeight={700}>
-                        ${t('app.pricing.pro.price')}
-                      </Typography>
-                      <Typography component="span" color="text.secondary">
-                        {t('app.pricing.pro.priceUnit')}
-                      </Typography>
-                    </Box>
-                    {usdToCrc != null && (
-                      <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-                        {t('app.pricing.crcEquivalent', {
-                          amount: formatCrc(4.99),
-                        })}
-                      </Typography>
-                    )}
-                    {usdToCrc == null && (
-                      <Typography variant="caption" color="text.secondary">
-                        {t('app.pricing.loadingRate')}
-                      </Typography>
-                    )}
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                      {t('app.pricing.pro.perTournament')}
-                    </Typography>
-                    <Box component="ul" sx={{ m: 0, pl: 2.5, '& li': { mb: 0.5 } }}>
-                      {(t('app.pricing.pro.features', { returnObjects: true }) as string[]).map(
-                        (f) => (
-                          <li key={f}>
-                            <Typography variant="body2">{f}</Typography>
-                          </li>
-                        )
-                      )}
-                    </Box>
-                    <Button
-                      variant="contained"
-                      fullWidth
-                      sx={{ mt: 3, bgcolor: 'secondary.main', '&:hover': { bgcolor: 'secondary.dark' } }}
-                      onClick={() => (isLoggedIn && userPlan === 'pro' ? undefined : navigate('/register'))}
-                      disabled={isLoggedIn && userPlan === 'pro'}
                     >
                       {isLoggedIn && userPlan === 'pro'
                         ? t('app.pricing.currentPlan')
-                        : t('app.pricing.pro.cta')}
-                    </Button>
-                  </CardContent>
-                </Card>
-
-                {/* Full Pro */}
-                <Card
-                  elevation={1}
-                  sx={{
-                    borderRadius: 2,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    border: '1px solid',
-                    borderColor: userPlan === 'fullPro' ? 'primary.main' : 'divider',
-                    position: 'relative',
-                    overflow: 'visible',
-                  }}
-                >
-                  {isLoggedIn && userPlan === 'fullPro' && (
-                    <Box
-                      component="span"
-                      sx={{
-                        position: 'absolute',
-                        top: -12,
-                        left: '50%',
-                        transform: 'translateX(-50%)',
-                        bgcolor: 'primary.main',
-                        color: 'white',
-                        px: 1.5,
-                        py: 0.5,
-                        borderRadius: 1,
-                        fontSize: '0.75rem',
-                        fontWeight: 600,
-                        whiteSpace: 'nowrap',
-                        zIndex: 1,
-                        boxShadow: 1,
-                      }}
-                    >
-                      {t('app.pricing.currentPlan')}
+                        : t('app.pricing.pro.popular')}
                     </Box>
-                  )}
-                  <CardContent sx={{ flex: 1, py: 3, pt: isLoggedIn && userPlan === 'fullPro' ? 4 : 3 }}>
-                    <Typography variant="h6" fontWeight={600} color="primary.main">
-                      {t('app.pricing.fullPro.name')}
-                    </Typography>
-                    <Box sx={{ mt: 2, mb: 2 }}>
-                      <Typography component="span" variant="h4" fontWeight={700}>
-                        ${t('app.pricing.fullPro.price')}
+                    <CardContent sx={{ flex: 1, py: 3, pt: 4 }}>
+                      <Typography variant="h6" fontWeight={600} color="primary.main">
+                        {t('app.pricing.pro.name')}
                       </Typography>
-                      <Typography component="span" color="text.secondary">
-                        {t('app.pricing.fullPro.priceUnit')}
-                      </Typography>
-                    </Box>
-                    {usdToCrc != null && (
-                      <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-                        {t('app.pricing.crcEquivalent', {
-                          amount: formatCrc(19.99),
-                        })}
-                      </Typography>
-                    )}
-                    {usdToCrc == null && (
-                      <Typography variant="caption" color="text.secondary">
-                        {t('app.pricing.loadingRate')}
-                      </Typography>
-                    )}
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                      {t('app.pricing.fullPro.allTournaments')}
-                    </Typography>
-                    <Box component="ul" sx={{ m: 0, pl: 2.5, '& li': { mb: 0.5 } }}>
-                      {(t('app.pricing.fullPro.features', { returnObjects: true }) as string[]).map(
-                        (f) => (
-                          <li key={f}>
-                            <Typography variant="body2">{f}</Typography>
-                          </li>
-                        )
+                      <Box sx={{ mt: 2, mb: 2 }}>
+                        <Typography component="span" variant="h4" fontWeight={700}>
+                          ${t('app.pricing.pro.price')}
+                        </Typography>
+                        <Typography component="span" color="text.secondary">
+                          {t('app.pricing.pro.priceUnit')}
+                        </Typography>
+                      </Box>
+                      {usdToCrc != null && (
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+                          {t('app.pricing.crcEquivalent', {
+                            amount: formatCrc(4.99),
+                          })}
+                        </Typography>
                       )}
-                    </Box>
-                    <Button
-                      variant="outlined"
-                      fullWidth
-                      sx={{ mt: 3, borderColor: 'primary.main', color: 'primary.main' }}
-                      onClick={() => (isLoggedIn && userPlan === 'fullPro' ? undefined : navigate('/register'))}
-                      disabled={isLoggedIn && userPlan === 'fullPro'}
-                    >
-                      {isLoggedIn && userPlan === 'fullPro'
-                        ? t('app.pricing.currentPlan')
-                        : t('app.pricing.fullPro.cta')}
-                    </Button>
-                  </CardContent>
-                </Card>
-              </Box>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: 'block', textAlign: 'center', mt: 2 }}
-              >
-                {t('app.pricing.rateSource')}.{' '}
-                <Link
-                  href="https://moneyconvert.net/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  color="inherit"
-                  sx={{ fontSize: 'inherit' }}
+                      {usdToCrc == null && (
+                        <Typography variant="caption" color="text.secondary">
+                          {t('app.pricing.loadingRate')}
+                        </Typography>
+                      )}
+                      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                        {t('app.pricing.pro.perTournament')}
+                      </Typography>
+                      <Box component="ul" sx={{ m: 0, pl: 2.5, '& li': { mb: 0.5 } }}>
+                        {(t('app.pricing.pro.features', { returnObjects: true }) as string[]).map(
+                          (f) => (
+                            <li key={f}>
+                              <Typography variant="body2">{f}</Typography>
+                            </li>
+                          )
+                        )}
+                      </Box>
+                      <Button
+                        variant="contained"
+                        fullWidth
+                        sx={{ mt: 3, bgcolor: 'secondary.main', '&:hover': { bgcolor: 'secondary.dark' } }}
+                        onClick={() => (isLoggedIn && userPlan === 'pro' ? undefined : navigate('/register'))}
+                        disabled={isLoggedIn && userPlan === 'pro'}
+                      >
+                        {isLoggedIn && userPlan === 'pro'
+                          ? t('app.pricing.currentPlan')
+                          : t('app.pricing.pro.cta')}
+                      </Button>
+                    </CardContent>
+                  </Card>
+
+                  {/* Full Pro */}
+                  <Card
+                    elevation={1}
+                    sx={{
+                      borderRadius: 2,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      border: '1px solid',
+                      borderColor: userPlan === 'fullPro' ? 'primary.main' : 'divider',
+                      position: 'relative',
+                      overflow: 'visible',
+                    }}
+                  >
+                    {isLoggedIn && userPlan === 'fullPro' && (
+                      <Box
+                        component="span"
+                        sx={{
+                          position: 'absolute',
+                          top: -12,
+                          left: '50%',
+                          transform: 'translateX(-50%)',
+                          bgcolor: 'primary.main',
+                          color: 'white',
+                          px: 1.5,
+                          py: 0.5,
+                          borderRadius: 1,
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          whiteSpace: 'nowrap',
+                          zIndex: 1,
+                          boxShadow: 1,
+                        }}
+                      >
+                        {t('app.pricing.currentPlan')}
+                      </Box>
+                    )}
+                    <CardContent sx={{ flex: 1, py: 3, pt: isLoggedIn && userPlan === 'fullPro' ? 4 : 3 }}>
+                      <Typography variant="h6" fontWeight={600} color="primary.main">
+                        {t('app.pricing.fullPro.name')}
+                      </Typography>
+                      <Box sx={{ mt: 2, mb: 2 }}>
+                        <Typography component="span" variant="h4" fontWeight={700}>
+                          ${t('app.pricing.fullPro.price')}
+                        </Typography>
+                        <Typography component="span" color="text.secondary">
+                          {t('app.pricing.fullPro.priceUnit')}
+                        </Typography>
+                      </Box>
+                      {usdToCrc != null && (
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+                          {t('app.pricing.crcEquivalent', {
+                            amount: formatCrc(19.99),
+                          })}
+                        </Typography>
+                      )}
+                      {usdToCrc == null && (
+                        <Typography variant="caption" color="text.secondary">
+                          {t('app.pricing.loadingRate')}
+                        </Typography>
+                      )}
+                      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                        {t('app.pricing.fullPro.allTournaments')}
+                      </Typography>
+                      <Box component="ul" sx={{ m: 0, pl: 2.5, '& li': { mb: 0.5 } }}>
+                        {(t('app.pricing.fullPro.features', { returnObjects: true }) as string[]).map(
+                          (f) => (
+                            <li key={f}>
+                              <Typography variant="body2">{f}</Typography>
+                            </li>
+                          )
+                        )}
+                      </Box>
+                      <Button
+                        variant="outlined"
+                        fullWidth
+                        sx={{ mt: 3, borderColor: 'primary.main', color: 'primary.main' }}
+                        onClick={() => (isLoggedIn && userPlan === 'fullPro' ? undefined : navigate('/register'))}
+                        disabled={isLoggedIn && userPlan === 'fullPro'}
+                      >
+                        {isLoggedIn && userPlan === 'fullPro'
+                          ? t('app.pricing.currentPlan')
+                          : t('app.pricing.fullPro.cta')}
+                      </Button>
+                    </CardContent>
+                  </Card>
+                </Box>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: 'block', textAlign: 'center', mt: 2 }}
                 >
-                  MoneyConvert
-                </Link>
-              </Typography>
-            </Box>
+                  {t('app.pricing.rateSource')}.{' '}
+                  <Link
+                    href="https://moneyconvert.net/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    color="inherit"
+                    sx={{ fontSize: 'inherit' }}
+                  >
+                    MoneyConvert
+                  </Link>
+                </Typography>
+              </Box>
+            )}
           </Container>
         </Box>
 
