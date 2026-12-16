@@ -27,6 +27,27 @@ import {
   uuidParam,
 } from '../schemas';
 
+const PLANES_PRO = ['pro', 'fullPro'];
+
+/**
+ * Un torneo es PRO si quien lo creó tiene plan Pro o Full Pro.
+ * (Antes solo contaba tener logo o colores, que a su vez exigían ser PRO.)
+ */
+async function marcarPro<T extends { createdBy?: string | null; logoUrl?: string | null; publicPageColors?: unknown }>(
+  torneos: T[],
+): Promise<Array<T & { isPro: boolean }>> {
+  const creadores = [...new Set(torneos.map((t) => t.createdBy).filter((id): id is string => !!id))];
+  const usuariosPro = creadores.length
+    ? new Set(
+        (await User.query().whereIn('id', creadores).whereIn('plan', PLANES_PRO).select('id')).map((u) => u.id),
+      )
+    : new Set<string>();
+  return torneos.map((t) => ({
+    ...t,
+    isPro: (!!t.createdBy && usuariosPro.has(t.createdBy)) || !!t.logoUrl || !!t.publicPageColors,
+  }));
+}
+
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function isUuid(s: string): boolean {
@@ -66,7 +87,7 @@ const list = async (request: Request) => {
   const queryParams = request.query as { sport?: string; proOnly?: string; limit?: string };
 
   let query = Tournament.query()
-    .select('id', 'slug', 'sport', 'categoryType', 'tournamentType', 'name', 'startDate', 'endDate', 'location', 'logoUrl', 'isPublic', 'publicPageColors', 'status', 'createdAt')
+    .select('id', 'slug', 'sport', 'categoryType', 'tournamentType', 'name', 'startDate', 'endDate', 'location', 'logoUrl', 'isPublic', 'publicPageColors', 'status', 'createdAt', 'createdBy')
     .orderBy('createdAt', 'desc');
 
   if (userId) {
@@ -101,7 +122,7 @@ const list = async (request: Request) => {
     query = query.limit(limit);
   }
 
-  return query;
+  return (await marcarPro((await query).map((t) => t.toJSON()))).map(({ createdBy: _c, ...t }) => t);
 };
 
 const listAdminTournaments = async (request: Request) => {
@@ -113,7 +134,7 @@ const listAdminTournaments = async (request: Request) => {
   if (adminTournamentIds.length === 0) return [];
 
   const tournaments = await Tournament.query()
-    .select('id', 'slug', 'sport', 'categoryType', 'tournamentType', 'name', 'startDate', 'endDate', 'location', 'logoUrl', 'isPublic', 'publicPageColors', 'status', 'createdAt')
+    .select('id', 'slug', 'sport', 'categoryType', 'tournamentType', 'name', 'startDate', 'endDate', 'location', 'logoUrl', 'isPublic', 'publicPageColors', 'status', 'createdAt', 'createdBy')
     .whereIn('id', adminTournamentIds)
     .orderBy('createdAt', 'desc')
     .withGraphFetched('teams');
@@ -130,9 +151,9 @@ const listAdminTournaments = async (request: Request) => {
     countByTournament[row.tournament_id] = Number(row.count) || 0;
   }
 
-  return tournaments.map((t) => ({
-    ...t.toJSON(),
-    pendingPlayerChangeRequestCount: countByTournament[t.id] ?? 0,
+  return (await marcarPro(tournaments.map((t) => t.toJSON()))).map(({ createdBy: _c, ...t }) => ({
+    ...t,
+    pendingPlayerChangeRequestCount: countByTournament[t.id as string] ?? 0,
   }));
 };
 
@@ -252,7 +273,8 @@ const getBySlugOrId = async (request: Request) => {
     groupId: tt.groupId ?? undefined,
   }));
 
-  return { ...tournament.toJSON(), teams, isTournamentAdmin };
+  const [conPro] = await marcarPro([tournament.toJSON()]);
+  return { ...conPro, teams, isTournamentAdmin };
 };
 
 async function ensureTournamentAdmin(userId: string, tournamentId: string): Promise<void> {

@@ -79,6 +79,8 @@ export type Tournament = {
   venueName?: string | null;
   logoUrl?: string;
   isPublic?: boolean;
+  /** PRO: quien lo creó tiene plan Pro o Full Pro (lo calcula la API) */
+  isPro?: boolean;
   publicPageColors?: {
     primary?: string;
     secondary?: string;
@@ -289,3 +291,7 @@ export async function broadcastMessageToTeams(
     }
   );
 }
+
+/** El torneo tiene las funciones PRO: lo dice la API, o (datos viejos) ya tiene logo o colores. */
+export const esTorneoPro = (t?: Pick<Tournament, 'isPro' | 'logoUrl' | 'publicPageColors'> | null): boolean =>
+  !!(t?.isPro || t?.logoUrl || t?.publicPageColors);

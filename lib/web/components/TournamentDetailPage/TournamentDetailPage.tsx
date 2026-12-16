@@ -99,6 +99,7 @@ import {
   suspendTournament,
   updateTournament,
   updateTournamentStandingsOrder,
+  esTorneoPro,
 } from '@shared/api/tournaments';
 import type { RootState } from '@shared/store';
 import type { StandingRow, StandingsByGroup, Tournament, TournamentPlayerRow } from '@shared/api/tournaments';
@@ -379,7 +380,7 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
   const [tournamentPlayersPage, setTournamentPlayersPage] = useState(1);
   const [loadingTournamentPlayers, setLoadingTournamentPlayers] = useState(false);
 
-  const tournamentIsPro = !!(tournament?.logoUrl || tournament?.publicPageColors);
+  const tournamentIsPro = esTorneoPro(tournament);
   const showProBadge = isLoggedIn && (!isPro || !tournamentIsPro);
   const proSectionsDisabled = !tournamentIsPro;
 
