@@ -56,6 +56,7 @@ export const CreateTeamPage = (props: CreateTeamPageProps = {}) => {
   const tournamentParamFromUrl = searchParams.get('tournament');
   const tournamentParam = initialTournamentSlugOrId ?? tournamentParamFromUrl;
   const isLoggedIn = useSelector((state: RootState) => state.auth.isLoggedIn);
+  const puedeCrearTorneos = useSelector((state: RootState) => !!state.auth.user?.isSuperAdmin);
 
   const [myTournaments, setMyTournaments] = useState<Tournament[]>([]);
   const [loadingTournaments, setLoadingTournaments] = useState(true);
@@ -211,11 +212,13 @@ export const CreateTeamPage = (props: CreateTeamPageProps = {}) => {
                         {t('team.createPage.invitedUserHelp')}
                       </Typography>
                       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                        {t('team.createPage.noTournaments')}
+                        {t(puedeCrearTorneos ? 'team.createPage.noTournaments' : 'dashboard.emptyTournaments')}
                       </Typography>
-                      <Button component={Link} to="/dashboard" state={{ section: 'createTournament' }} variant="outlined">
-                        {t('team.createPage.goCreateTournament')}
-                      </Button>
+                      {puedeCrearTorneos && (
+                        <Button component={Link} to="/dashboard" state={{ section: 'createTournament' }} variant="outlined">
+                          {t('team.createPage.goCreateTournament')}
+                        </Button>
+                      )}
                     </>
                   )}
                 </Box>

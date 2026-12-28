@@ -38,6 +38,7 @@ import {
   Typography,
 } from '@mui/material';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
+import { MOSTRAR_FUTSAL } from '@shared/constants/funciones';
 import { appTheme, heroGradient } from '@shared/theme';
 import AddIcon from '@mui/icons-material/Add';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
@@ -3885,7 +3886,7 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                       setEditTournamentForm((f) => ({ ...f, sport: e.target.value }))
                     }
                   >
-                    {SPORTS.map(({ value, labelKey }) => (
+                    {SPORTS.filter(({ value }) => MOSTRAR_FUTSAL || value !== 'futsal' || tournament?.sport === 'futsal').map(({ value, labelKey }) => (
                       <MenuItem key={value} value={value}>
                         {t(`tournament.create.sport.options.${labelKey}`)}
                       </MenuItem>

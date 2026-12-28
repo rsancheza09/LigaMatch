@@ -17,6 +17,8 @@ import {
   TournamentTeam,
   User,
 } from '../models';
+import { MOSTRAR_FUTSAL } from '../../web/constants/funciones';
+import { requireRole } from '../utils/requireRole';
 import { sendBroadcastMessage } from '../services/emailService';
 import { uploadTournamentImage } from '../services/uploadService';
 import { computeStandingsWithGeneral } from '../services/standingsService';
@@ -109,6 +111,9 @@ const list = async (request: Request) => {
     query = query.where('isPublic', true).where('status', 'active');
   }
 
+  if (!MOSTRAR_FUTSAL) {
+    query = query.whereNot('sport', 'futsal');
+  }
   if (queryParams.sport) {
     query = query.where('sport', queryParams.sport);
   }
@@ -158,11 +163,15 @@ const listAdminTournaments = async (request: Request) => {
 };
 
 const create = async (request: Request, h: ResponseToolkit) => {
+  await requireRole(request, 'system_admin');
   const { userId } = request.auth.credentials as { userId: string };
   const payload = request.payload as TournamentPayload;
 
   if (!payload.name || !payload.sport) {
     throw createBadRequest(request, 'errors.nameAndSportRequired');
+  }
+  if (payload.sport === 'futsal' && !MOSTRAR_FUTSAL) {
+    throw createBadRequest(request, 'errors.sportNotAvailable');
   }
 
   const baseSlug = slugify(payload.name);
@@ -429,6 +438,10 @@ const update = async (request: Request) => {
 
   const tournament = await Tournament.query().findById(tournamentId);
   if (!tournament) throw createNotFound(request, 'errors.tournamentNotFound');
+
+  if (payload.sport === 'futsal' && tournament.sport !== 'futsal' && !MOSTRAR_FUTSAL) {
+    throw createBadRequest(request, 'errors.sportNotAvailable');
+  }
 
   const updateData: PartialModelObject<Tournament> = {};
   if (payload.name !== undefined) updateData.name = payload.name;
@@ -742,7 +755,7 @@ export const tournamentRoutes: Plugin<void> = {
           auth: { mode: 'required' },
           tags: ['api', 'tournaments'],
           description: 'Create a tournament',
-          notes: 'Creates a new tournament. Requires Bearer token.',
+          notes: 'Creates a new tournament. Requires system_admin role.',
           validate: {
             payload: tournamentCreatePayload,
           },
@@ -752,6 +765,7 @@ export const tournamentRoutes: Plugin<void> = {
                 201: { description: 'Tournament created' },
                 400: { description: 'Validation error' },
                 401: { description: 'Unauthorized' },
+                403: { description: 'Requires system_admin role' },
               },
             },
           },

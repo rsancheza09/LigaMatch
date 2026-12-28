@@ -4,6 +4,12 @@ import { createForbidden } from '../errors';
 import { Role } from '../models/Role';
 import { UserRole } from '../models/UserRole';
 
+export async function tieneRol(userId: string, roleName: string): Promise<boolean> {
+  const role = await Role.query().findOne({ name: roleName });
+  if (!role) return false;
+  return !!(await UserRole.query().findOne({ userId, roleId: role.id }));
+}
+
 export async function requireRole(request: Request, roleName: string): Promise<void> {
   const { userId } = request.auth.credentials as { userId: string };
   const role = await Role.query().findOne({ name: roleName });

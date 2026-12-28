@@ -19,6 +19,6 @@ describe('HomePage', () => {
     );
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
     expect(screen.getAllByText(/Fútbol|Football/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Fútbol sala|Futsal/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Fútbol sala|Futsal/i)).not.toBeInTheDocument();
   });
 });

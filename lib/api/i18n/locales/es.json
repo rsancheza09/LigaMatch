@@ -71,6 +71,7 @@
     "onlyManualMatchesDeletable": "Solo se pueden eliminar partidos agregados manualmente después del calendario base. Usa \"Eliminar y regenerar\" para borrar todo el calendario.",
     "cannotSuspendWithResult": "No se puede suspender un partido que ya tiene resultado",
     "invalidRoleName": "Nombre(s) de rol no válido(s)",
+    "sportNotAvailable": "Este deporte no está disponible por ahora",
     "requiresRole": "Se requiere el rol: {{roleName}}",
     "invalidCredentials": "Credenciales inválidas"
   }

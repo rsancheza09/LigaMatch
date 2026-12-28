@@ -39,7 +39,7 @@ import { logout } from '@shared/store/slices/authSlice';
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from '@shared/api/notifications';
 import type { Notification } from '@shared/api/notifications';
 
-import { MOSTRAR_PLANES } from '@shared/constants/funciones';
+import { MOSTRAR_FUTSAL, MOSTRAR_PLANES } from '@shared/constants/funciones';
 import { appBarGradient } from '@shared/theme';
 const logoUrl = '/ligamatch-logo.png';
 
@@ -57,7 +57,9 @@ const todosLosNavItems = [
   { path: '/#pricing', labelKey: 'app.nav.pricing', icon: CardMembershipIcon, state: undefined },
 ] as const;
 
-const navItems = todosLosNavItems.filter((item) => MOSTRAR_PLANES || item.path !== '/#pricing');
+const navItems = todosLosNavItems.filter(
+  (item) => (MOSTRAR_PLANES || item.path !== '/#pricing') && (MOSTRAR_FUTSAL || item.labelKey !== 'app.nav.futsal')
+);
 
 export const AppBar = ({
   title,

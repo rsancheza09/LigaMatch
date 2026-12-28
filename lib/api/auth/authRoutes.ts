@@ -12,6 +12,7 @@ import {
 } from '../schemas';
 import { sendPasswordReset } from '../services/emailService';
 import { createBadRequest, createConflict, createNotFound, createUnauthorized } from '../errors';
+import { tieneRol } from '../utils/requireRole';
 import { generateToken } from './authPlugin';
 import { validatePassword } from '../utils/passwordValidation';
 
@@ -142,7 +143,13 @@ const login = async (request: Request, h: ResponseToolkit) => {
   const token = await generateToken(user.id, user.email);
   const response: { token: string; user: Record<string, unknown>; teamId?: string } = {
     token,
-    user: { id: user.id, email: user.email, name: user.name, plan: user.plan || 'free' },
+    user: {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      plan: user.plan || 'free',
+      isSuperAdmin: await tieneRol(user.id, 'system_admin'),
+    },
   };
   if (adminTeam) {
     response.teamId = adminTeam.teamId;
@@ -163,6 +170,7 @@ const me = async (request: Request) => {
   return {
     ...user,
     plan: user.plan || 'free',
+    isSuperAdmin: await tieneRol(userId, 'system_admin'),
     teamId: adminTeam?.teamId,
   };
 };
@@ -189,6 +197,7 @@ const updateMe = async (request: Request, h: ResponseToolkit) => {
   return h.response({
     ...updated,
     plan: updated?.plan || 'free',
+    isSuperAdmin: await tieneRol(userId, 'system_admin'),
     teamId: adminTeam?.teamId,
   });
 };
