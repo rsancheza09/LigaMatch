@@ -1,6 +1,6 @@
 import Joi from 'joi';
 
-// Allow .local and other TLDs for development (e.g. admin@ligamatch.local)
+// Allow .local and other TLDs for development (e.g. admin@ejemplo.local)
 const emailSchema = () => Joi.string().email({ tlds: { allow: false } }).required();
 
 // Auth schemas
