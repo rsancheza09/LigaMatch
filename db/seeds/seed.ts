@@ -1,4 +1,6 @@
+import path from 'node:path';
 import bcrypt from 'bcrypt';
+import { config } from 'dotenv';
 import type { Knex } from 'knex';
 
 /** Template image URLs for player photos (Unsplash portraits, w=200&h=200&fit=crop) */
@@ -15,7 +17,6 @@ const PLAYER_TEMPLATE_PHOTOS = [
 
 /** Test users – passwords meet requirements (8+ chars, upper, lower, number, special) */
 export const TEST_USERS = {
-  admin: { email: 'admin@ligamatch.local', password: 'Admin123!', name: 'System Admin' },
   demo: { email: 'demo@ligamatch.local', password: 'Demo123!', name: 'Demo User' },
   /** Team owners by tournament type – for testing team management flow */
   teamOwnerAmateur: { email: 'team-amateur@ligamatch.local', password: 'Team123!', name: 'Team Owner Amateur' },
@@ -23,6 +24,15 @@ export const TEST_USERS = {
   teamOwnerCompetitive: { email: 'team-competitive@ligamatch.local', password: 'Team123!', name: 'Team Owner Competitive' },
   teamOwner4: { email: 'team-owner-4@ligamatch.local', password: 'Team123!', name: 'Team Owner 4' },
 } as const;
+
+/** El super admin sale de .env.local, no del repositorio. knex corre desde db/, así que se busca en la raíz. */
+function adminLocal(): { email?: string; password?: string } {
+  const { parsed } = config({ path: path.resolve(__dirname, '../../.env.local'), processEnv: {}, quiet: true });
+  return {
+    email: process.env.ADMIN_LOCAL_EMAIL ?? parsed?.ADMIN_LOCAL_EMAIL,
+    password: process.env.ADMIN_LOCAL_PASSWORD ?? parsed?.ADMIN_LOCAL_PASSWORD,
+  };
+}
 
 export const seed = async (knex: Knex): Promise<void> => {
   const roles = await knex('roles').select('id', 'name');
@@ -56,13 +66,12 @@ export const seed = async (knex: Knex): Promise<void> => {
     return user.id;
   };
 
-  await ensureUser(
-    TEST_USERS.admin.email,
-    TEST_USERS.admin.password,
-    TEST_USERS.admin.name,
-    ['system_admin'],
-    'free'
-  );
+  const admin = adminLocal();
+  if (admin.email && admin.password) {
+    await ensureUser(admin.email.toLowerCase(), admin.password, 'System Admin', ['system_admin']);
+  } else {
+    console.log('Sin super admin: define ADMIN_LOCAL_EMAIL y ADMIN_LOCAL_PASSWORD en .env.local para crearlo.');
+  }
 
   const demoId = await ensureUser(
     TEST_USERS.demo.email,

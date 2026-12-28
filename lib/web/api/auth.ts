@@ -48,6 +48,11 @@ export async function login(
   });
 }
 
+/** Solo desarrollo: la API usa la cuenta de .env.local. En producción responde 404. */
+export async function autoLogin(): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>('/auth/auto-login', { method: 'POST' });
+}
+
 export async function me(): Promise<MeResponse> {
   return apiRequest<MeResponse>('/auth/me');
 }

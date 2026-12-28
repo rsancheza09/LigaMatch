@@ -49,12 +49,23 @@ Límite de Vercel: cada petición puede traer como máximo 4,5 MB, así que una 
 
 | Email                     | Password  | Role             | Description                                      |
 | ------------------------- | --------- | ---------------- | ------------------------------------------------ |
-| `admin@ligamatch.local`   | `Admin123!` | system_admin     | Full admin; can manage users                     |
 | `demo@ligamatch.local`    | `Demo123!`  | tournament_admin | Can create and manage tournaments                |
 | `team-competitive@ligamatch.local` | `Team123!` | team_admin | Team owner – Spring Soccer (competitive)         |
 | `team-recreational@ligamatch.local` | `Team123!` | team_admin | Team owner – Campeonato Juvenil Futsal (recreational, age categories) |
 | `team-amateur@ligamatch.local`     | `Team123!` | team_admin | Team owner – Liga Futsal Verano (amateur)       |
 | `team-owner-4@ligamatch.local`     | `Team123!` | team_admin | Team owner – Copa Local (Leones FC)               |
+
+### Super admin e ingreso automático (solo desarrollo)
+
+Las credenciales del super admin no están en el repositorio. Ponlas en `.env.local`:
+
+    ADMIN_LOCAL_EMAIL=tu-correo
+    ADMIN_LOCAL_PASSWORD='tu-contraseña'
+
+- Escribe la contraseña entre comillas simples y sin el signo `$`: Next.js lo interpreta como variable.
+- `npm run db:seed` crea ese usuario con el rol `system_admin` (si ya existe, no le cambia la contraseña).
+- `npm run dev` entra solo con él al abrir http://localhost:3000. Si cierras sesión, esa pestaña no vuelve a entrar sola, así puedes probar otro usuario.
+- El sitio publicado nunca ingresa solo, aunque las variables existan ahí.
 
 ### Sample Tournaments and Teams
 
@@ -81,7 +92,6 @@ After seeding, four tournaments are created for the demo user:
 
    - Go to **Sign in**
    - Use `demo@ligamatch.local` / `Demo123!` to log in as a tournament creator
-   - Use `admin@ligamatch.local` / `Admin123!` for admin features
 
 3. **API login** (for Swagger or curl):
 

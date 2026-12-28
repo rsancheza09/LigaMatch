@@ -1,4 +1,5 @@
 import type { Plugin, Request, ResponseToolkit } from '@hapi/hapi';
+import { notFound } from '@hapi/boom';
 import bcrypt from 'bcrypt';
 import crypto from 'node:crypto';
 import { PasswordResetToken, Role, TeamInvitation, TeamMember, User, UserRole } from '../models';
@@ -14,6 +15,7 @@ import { sendPasswordReset } from '../services/emailService';
 import { createBadRequest, createConflict, createNotFound, createUnauthorized } from '../errors';
 import { generateToken } from './authPlugin';
 import { validatePassword } from '../utils/passwordValidation';
+import { credencialesLocales, esHostLocal } from '../../ingreso-automatico';
 
 const register = async (request: Request, h: ResponseToolkit) => {
   const { email, password, name } = request.payload as {
@@ -117,9 +119,7 @@ const registerByInvite = async (request: Request, h: ResponseToolkit) => {
   }).code(201);
 };
 
-const login = async (request: Request, h: ResponseToolkit) => {
-  const { email, password } = request.payload as { email: string; password: string };
-
+const iniciarSesion = async (request: Request, h: ResponseToolkit, email: string, password: string) => {
   if (!email || !password) {
     throw createBadRequest(request, 'errors.emailAndPasswordRequired');
   }
@@ -148,6 +148,18 @@ const login = async (request: Request, h: ResponseToolkit) => {
     response.teamId = adminTeam.teamId;
   }
   return h.response(response);
+};
+
+const login = async (request: Request, h: ResponseToolkit) => {
+  const { email, password } = request.payload as { email: string; password: string };
+  return iniciarSesion(request, h, email, password);
+};
+
+/** Solo desarrollo: entra con la cuenta de .env.local, sin enviar la contraseña al navegador. */
+const autoLogin = async (request: Request, h: ResponseToolkit) => {
+  const credenciales = credencialesLocales();
+  if (!credenciales || !esHostLocal(request.info.hostname)) throw notFound();
+  return iniciarSesion(request, h, credenciales.email, credenciales.password);
 };
 
 const me = async (request: Request) => {
@@ -300,6 +312,12 @@ export const authRoutes: Plugin<void> = {
           },
         },
         handler: login,
+      },
+      {
+        method: 'POST',
+        path: '/auth/auto-login',
+        options: { auth: false }, // sin tag 'api': no aparece en Swagger
+        handler: autoLogin,
       },
       {
         method: 'GET',
