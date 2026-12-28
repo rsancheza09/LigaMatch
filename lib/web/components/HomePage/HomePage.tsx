@@ -21,12 +21,12 @@ import { useNavigate } from '@shared/navegacion';
 const EXCHANGE_RATE_API = 'https://cdn.moneyconvert.net/api/latest.json';
 
 import { AppBar } from '@components/AppBar';
-import { MOSTRAR_PLANES } from '@shared/constants/funciones';
+import { MOSTRAR_FUTSAL, MOSTRAR_PLANES } from '@shared/constants/funciones';
 import type { RootState } from '@shared/store';
 
 const theme = appTheme;
 
-const categories = [
+const todasLasCategorias = [
   {
     key: 'soccer',
     icon: SportsSoccerIcon,
@@ -40,6 +40,8 @@ const categories = [
       'https://images.unsplash.com/photo-1517466787929-bc90951d0974?w=600&q=80',
   },
 ] as const;
+
+const categories = todasLasCategorias.filter(({ key }) => MOSTRAR_FUTSAL || key !== 'futsal');
 
 export const HomePage = () => {
   const { t } = useTranslation();
@@ -212,9 +214,9 @@ export const HomePage = () => {
               <Box
                 sx={{
                   display: 'grid',
-                  gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' },
+                  gridTemplateColumns: { xs: '1fr', sm: `repeat(${categories.length}, 1fr)` },
                   gap: 3,
-                  maxWidth: 720,
+                  maxWidth: 360 * categories.length,
                   mx: 'auto',
                 }}
               >

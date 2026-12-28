@@ -11,10 +11,12 @@ import { ThemeProvider, createTheme } from '@mui/material/styles';
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import { useEffect, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from '@shared/navegacion';
 
 import { AppBar } from '@components/AppBar';
+import type { RootState } from '@shared/store';
 import { esTorneoPro, getMyTournaments } from '@shared/api/tournaments';
 import type { Tournament } from '@shared/api/tournaments';
 
@@ -44,6 +46,7 @@ export const MyTournamentsPage = (props: MyTournamentsPageProps = {}) => {
   const { embedded = false, onNavigateToSection, onSelectTournament } = props;
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const puedeCrearTorneos = useSelector((state: RootState) => !!state.auth.user?.isSuperAdmin);
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -78,14 +81,16 @@ export const MyTournamentsPage = (props: MyTournamentsPageProps = {}) => {
               <Typography variant="h4" fontWeight={600} color="primary.main">
                 {t('app.myTournaments.title')}
               </Typography>
-              <Button
-                variant="contained"
-                startIcon={<AddCircleOutlineIcon />}
-                onClick={goCreateTournament}
-                sx={{ bgcolor: 'secondary.main', '&:hover': { bgcolor: 'secondary.dark' } }}
-              >
-                {t('app.cta.primary')}
-              </Button>
+              {puedeCrearTorneos && (
+                <Button
+                  variant="contained"
+                  startIcon={<AddCircleOutlineIcon />}
+                  onClick={goCreateTournament}
+                  sx={{ bgcolor: 'secondary.main', '&:hover': { bgcolor: 'secondary.dark' } }}
+                >
+                  {t('app.cta.primary')}
+                </Button>
+              )}
             </Box>
 
             {loading ? (
@@ -101,17 +106,19 @@ export const MyTournamentsPage = (props: MyTournamentsPageProps = {}) => {
                   borderRadius: 3,
                 }}
               >
-                <Typography color="text.secondary" sx={{ mb: 3 }}>
-                  {t('app.myTournaments.empty')}
+                <Typography color="text.secondary" sx={{ mb: puedeCrearTorneos ? 3 : 0 }}>
+                  {t(puedeCrearTorneos ? 'app.myTournaments.empty' : 'dashboard.emptyTournaments')}
                 </Typography>
-                <Button
-                  variant="contained"
-                  startIcon={<AddCircleOutlineIcon />}
-                  onClick={goCreateTournament}
-                  sx={{ bgcolor: 'secondary.main', '&:hover': { bgcolor: 'secondary.dark' } }}
-                >
-                  {t('app.cta.primary')}
-                </Button>
+                {puedeCrearTorneos && (
+                  <Button
+                    variant="contained"
+                    startIcon={<AddCircleOutlineIcon />}
+                    onClick={goCreateTournament}
+                    sx={{ bgcolor: 'secondary.main', '&:hover': { bgcolor: 'secondary.dark' } }}
+                  >
+                    {t('app.cta.primary')}
+                  </Button>
+                )}
               </Card>
             ) : (
               <Box

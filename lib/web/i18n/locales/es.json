@@ -1,10 +1,10 @@
 {
   "app": {
     "title": "LigaMatch",
-    "subtitle": "Crea y gestiona torneos de fútbol y fútbol sala",
+    "subtitle": "Crea y gestiona torneos de fútbol",
     "hero": {
       "title": "Organiza torneos sin complicaciones",
-      "description": "Plataforma completa para crear, configurar y administrar torneos de fútbol y fútbol sala. Inscripción de equipos, calendarios, resultados y clasificaciones en un solo lugar."
+      "description": "Plataforma completa para crear, configurar y administrar torneos de fútbol. Inscripción de equipos, calendarios, resultados y clasificaciones en un solo lugar."
     },
     "features": {
       "title": "Todo lo que necesitas",

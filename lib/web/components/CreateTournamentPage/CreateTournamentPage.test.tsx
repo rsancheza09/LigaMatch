@@ -28,7 +28,7 @@ describe('CreateTournamentPage', () => {
 
     expect(createTournament).not.toHaveBeenCalled();
     expect(screen.getByText(/marcados en rojo|marked in red/i)).toBeInTheDocument();
-    // deporte, nombre del torneo y nombre de la categoría
-    expect(screen.getAllByText(/obligatorio|required/i).length).toBeGreaterThanOrEqual(3);
+    // nombre del torneo y nombre de la categoría
+    expect(screen.getAllByText(/obligatorio|required/i).length).toBeGreaterThanOrEqual(2);
   });
 });

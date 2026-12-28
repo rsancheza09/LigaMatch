@@ -1,10 +1,10 @@
 {
   "app": {
     "title": "LigaMatch",
-    "subtitle": "Create and manage football and futsal tournaments",
+    "subtitle": "Create and manage football tournaments",
     "hero": {
       "title": "Organize tournaments with ease",
-      "description": "Complete platform to create, configure and manage football and futsal tournaments. Team registration, schedules, results and standings all in one place."
+      "description": "Complete platform to create, configure and manage football tournaments. Team registration, schedules, results and standings all in one place."
     },
     "features": {
       "title": "Everything you need",

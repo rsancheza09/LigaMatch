@@ -57,6 +57,7 @@ import { useSelector } from 'react-redux';
 import { AppBar } from '@components/AppBar';
 import { CreateTeamPage } from '@components/CreateTeamPage';
 import { CreateTournamentPage } from '@components/CreateTournamentPage';
+import { MOSTRAR_FUTSAL } from '@shared/constants/funciones';
 import { MyTournamentsPage } from '@components/MyTournamentsPage';
 import { ProfilePage } from '@components/ProfilePage';
 import { TeamDetailPage } from '@components/TeamDetailPage';
@@ -132,6 +133,7 @@ export const DashboardPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const user = useSelector((state: RootState) => state.auth.user);
   const isLoggedIn = useSelector((state: RootState) => state.auth.isLoggedIn);
+  const puedeCrearTorneos = !!user?.isSuperAdmin;
   const muiTheme = useTheme();
   const isMobile = useMediaQuery(muiTheme.breakpoints.down('md'));
 
@@ -443,7 +445,10 @@ export const DashboardPage = () => {
 
   const navState = location.state as { section?: string; selectedTeamId?: string } | null;
   const isTeamsViewFromNav = navState?.section === 'teams' && !!navState?.selectedTeamId;
-  const effectiveSection = isTeamsViewFromNav ? 'teams' : section;
+  // El historial del navegador puede traer una sección que ya no está disponible
+  const seccionOculta =
+    (section === 'createTournament' && !puedeCrearTorneos) || (section === 'exploreFutsal' && !MOSTRAR_FUTSAL);
+  const effectiveSection = isTeamsViewFromNav ? 'teams' : seccionOculta ? 'overview' : section;
   const effectiveSelectedTeamId = isTeamsViewFromNav && navState?.selectedTeamId ? navState.selectedTeamId : selectedTeamId;
 
   // Team detail is never shown inside Mis Equipos; redirect to full page when landing with a selected team
@@ -462,10 +467,12 @@ export const DashboardPage = () => {
     ...(myTournaments.length > 0 ? [{ id: 'teamsByTournament' as const, label: t('dashboard.teamsByTournament'), icon: <GroupsIcon /> }] : []),
     { id: 'players', label: t('dashboard.playersSection'), icon: <PeopleIcon /> },
     { id: 'messages', label: t('dashboard.messages'), icon: <MailIcon /> },
-    { id: 'createTournament', label: t('app.nav.createTournament'), icon: <AddCircleOutlineIcon /> },
+    ...(puedeCrearTorneos
+      ? [{ id: 'createTournament' as const, label: t('app.nav.createTournament'), icon: <AddCircleOutlineIcon /> }]
+      : []),
     { id: 'createTeam', label: t('app.nav.createTeam'), icon: <GroupsIcon /> },
     { id: 'exploreSoccer', label: t('app.nav.soccer'), icon: <SportsSoccerIcon /> },
-    { id: 'exploreFutsal', label: t('app.nav.futsal'), icon: <ExploreIcon /> },
+    ...(MOSTRAR_FUTSAL ? [{ id: 'exploreFutsal' as const, label: t('app.nav.futsal'), icon: <ExploreIcon /> }] : []),
     { id: 'profile', label: t('auth.profile.title'), icon: <PersonIcon /> },
   ];
 
@@ -644,7 +651,7 @@ export const DashboardPage = () => {
                       </Typography>
                     </CardContent>
                   </Card>
-                  {!loadingTournaments && myTournaments.length === 0 && (
+                  {puedeCrearTorneos && !loadingTournaments && myTournaments.length === 0 && (
                     <Card
                       variant="outlined"
                       sx={{
@@ -874,9 +881,11 @@ export const DashboardPage = () => {
                           <MenuItem value="soccer">
                             {t('tournament.create.sport.options.soccer')}
                           </MenuItem>
-                          <MenuItem value="futsal">
-                            {t('tournament.create.sport.options.futsal')}
-                          </MenuItem>
+                          {MOSTRAR_FUTSAL && (
+                            <MenuItem value="futsal">
+                              {t('tournament.create.sport.options.futsal')}
+                            </MenuItem>
+                          )}
                         </Select>
                       </FormControl>
                     </Box>
@@ -1616,7 +1625,10 @@ export const DashboardPage = () => {
             {effectiveSection === 'createTournament' && (
               <CreateTournamentPage
                 embedded
-                onClose={() => setSection('overview')}
+                onClose={() => {
+                  setSection('overview');
+                  getMyTournaments().then(setMyTournaments).catch(() => {}); // incluye el torneo recién creado
+                }}
               />
             )}
             {effectiveSection === 'createTeam' && (

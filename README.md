@@ -1,6 +1,6 @@
 # LigaMatch
 
-Plataforma para crear y gestionar torneos de **fútbol** y **fútbol sala**.
+Plataforma para crear y gestionar torneos de **fútbol**. Fútbol sala está oculto por ahora (`MOSTRAR_FUTSAL` en `lib/web/constants/funciones.ts`) y solo el super admin (rol `system_admin`) puede crear torneos.
 
 Una sola app **Next.js** (igual que Ficha Tica): las pantallas son rutas de `app/` y la API vive en `/api` dentro de la misma app.
 Se despliega en **Vercel** con la base de datos y los archivos en **Supabase**.

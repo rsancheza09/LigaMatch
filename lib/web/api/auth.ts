@@ -5,6 +5,7 @@ export type AuthUser = {
   email: string;
   name?: string;
   plan?: 'free' | 'pro' | 'fullPro';
+  isSuperAdmin?: boolean;
 };
 
 export type AuthResponse = {

@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "LigaMatch",
-  description: "Torneos de fútbol y fútbol sala",
+  description: "Torneos de fútbol",
   icons: { icon: "/ligamatch-logo.png" },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };

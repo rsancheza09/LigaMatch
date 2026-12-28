@@ -34,6 +34,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from '@shared/navegacion';
 
 import { AppBar } from '@components/AppBar';
+import { MOSTRAR_FUTSAL } from '@shared/constants/funciones';
 import { createTournament } from '@shared/api/tournaments';
 import { getTodayLocalDateString } from '@shared/utils/dateUtils';
 import type { RootState } from '@shared/store';
@@ -57,10 +58,12 @@ import {
 
 const theme = appTheme;
 
-const SPORTS = [
+const TODOS_LOS_DEPORTES = [
   { value: 'soccer', labelKey: 'soccer' },
   { value: 'futsal', labelKey: 'futsal' },
 ] as const;
+
+const SPORTS = TODOS_LOS_DEPORTES.filter(({ value }) => MOSTRAR_FUTSAL || value !== 'futsal');
 
 const ProBadge = () => (
   <Chip
@@ -104,6 +107,11 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
     if (startDate === '') dispatch(setStartDate(getTodayLocalDateString()));
     if (endDate === '') dispatch(setEndDate(getTodayLocalDateString()));
   }, [dispatch, startDate, endDate]);
+
+  // Con un solo deporte disponible no hay nada que elegir
+  useEffect(() => {
+    if (SPORTS.length === 1 && sport !== SPORTS[0].value) dispatch(setSport(SPORTS[0].value));
+  }, [dispatch, sport]);
 
   useEffect(() => {
     if (categoryType === 'subcategories') dispatch(setCategoryType('none'));
@@ -297,40 +305,42 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
 
               <Box component="form" onSubmit={handleSubmit} noValidate>
                 {/* Sport selection */}
-                <Card
-                  elevation={0}
-                  sx={{
-                    mb: 3,
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    borderRadius: 2,
-                  }}
-                >
-                  <CardContent>
-                    <Typography variant="subtitle1" fontWeight={600} gutterBottom>
-                      {t('tournament.create.sport.title')}
-                    </Typography>
-                    <FormControl fullWidth sx={{ mt: 1 }} error={!!fieldError('sport')}>
-                      <InputLabel>{t('tournament.create.sport.select')}</InputLabel>
-                      <Select
-                        value={sport}
-                        label={t('tournament.create.sport.select')}
-                        onChange={(e) => {
-                          dispatch(setSport(e.target.value));
-                          clearFieldError('sport');
-                        }}
-                        required
-                      >
-                        {SPORTS.map(({ value, labelKey }) => (
-                          <MenuItem key={value} value={value}>
-                            {t(`tournament.create.sport.options.${labelKey}`)}
-                          </MenuItem>
-                        ))}
-                      </Select>
-                      {fieldError('sport') && <FormHelperText>{fieldError('sport')}</FormHelperText>}
-                    </FormControl>
-                  </CardContent>
-                </Card>
+                {SPORTS.length > 1 && (
+                  <Card
+                    elevation={0}
+                    sx={{
+                      mb: 3,
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      borderRadius: 2,
+                    }}
+                  >
+                    <CardContent>
+                      <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+                        {t('tournament.create.sport.title')}
+                      </Typography>
+                      <FormControl fullWidth sx={{ mt: 1 }} error={!!fieldError('sport')}>
+                        <InputLabel>{t('tournament.create.sport.select')}</InputLabel>
+                        <Select
+                          value={sport}
+                          label={t('tournament.create.sport.select')}
+                          onChange={(e) => {
+                            dispatch(setSport(e.target.value));
+                            clearFieldError('sport');
+                          }}
+                          required
+                        >
+                          {SPORTS.map(({ value, labelKey }) => (
+                            <MenuItem key={value} value={value}>
+                              {t(`tournament.create.sport.options.${labelKey}`)}
+                            </MenuItem>
+                          ))}
+                        </Select>
+                        {fieldError('sport') && <FormHelperText>{fieldError('sport')}</FormHelperText>}
+                      </FormControl>
+                    </CardContent>
+                  </Card>
+                )}
 
                 {/* Category type */}
                 <Card

@@ -71,6 +71,7 @@
     "onlyManualMatchesDeletable": "Only manually added matches after the base schedule can be deleted. Use \"Delete and regenerate\" to remove the entire schedule.",
     "cannotSuspendWithResult": "Cannot suspend a match that has a recorded result",
     "invalidRoleName": "Invalid role name(s)",
+    "sportNotAvailable": "This sport is not available for now",
     "requiresRole": "Requires role: {{roleName}}",
     "invalidCredentials": "Invalid credentials"
   }
