@@ -1,7 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { RegisterPage } from "@components/RegisterPage";
-
+/** Las cuentas las crea el Super Admin; el registro ya no existe. */
 export default function Pagina() {
-  return <RegisterPage />;
+  redirect("/login");
 }

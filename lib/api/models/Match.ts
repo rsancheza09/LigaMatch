@@ -3,6 +3,7 @@ import { Team } from './Team';
 import { TeamVenue } from './TeamVenue';
 import { Tournament } from './Tournament';
 import { TournamentGroup } from './TournamentGroup';
+import { User } from './User';
 
 export type MatchEvent = {
   type: 'goal' | 'yellow_card' | 'red_card';
@@ -33,6 +34,7 @@ export class Match extends Model {
   round!: number;
   suspendedMatchId?: string | null;
   venueId?: string | null;
+  refereeId?: string | null;
   scheduledAt!: string | null;
   homeScore!: number | null;
   awayScore!: number | null;
@@ -40,6 +42,8 @@ export class Match extends Model {
   isManual!: boolean;
   // Relaciones cargadas con withGraphFetched (solo tipos).
   declare tournament?: Tournament;
+  declare homeTeam?: Team;
+  declare awayTeam?: Team;
   statistics?: Record<string, number> | null;
   matchEvents?: MatchEvent[] | null;
   matchExtraPoints?: { home?: number; away?: number } | null;
@@ -87,6 +91,14 @@ export class Match extends Model {
         join: {
           from: 'matches.suspendedMatchId',
           to: 'matches.id',
+        },
+      },
+      referee: {
+        relation: Model.BelongsToOneRelation,
+        modelClass: User,
+        join: {
+          from: 'matches.refereeId',
+          to: 'users.id',
         },
       },
       venue: {

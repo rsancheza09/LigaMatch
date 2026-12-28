@@ -1,10 +1,10 @@
 import {
+  Avatar,
   Box,
   Button,
   Card,
   CardContent,
   Checkbox,
-  Chip,
   Container,
   FormControl,
   FormControlLabel,
@@ -17,17 +17,15 @@ import {
   Radio,
   RadioGroup,
   Select,
+  Switch,
   TextField,
   Typography,
 } from '@mui/material';
 import { ThemeProvider } from '@mui/material/styles';
-import { appTheme, heroGradient } from '@shared/theme';
+import { appTheme } from '@shared/theme';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
-import ImageIcon from '@mui/icons-material/Image';
-import PaletteIcon from '@mui/icons-material/Palette';
-import PublicIcon from '@mui/icons-material/Public';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
@@ -35,7 +33,9 @@ import { useNavigate } from '@shared/navegacion';
 
 import { AppBar } from '@components/AppBar';
 import { MOSTRAR_FUTSAL } from '@shared/constants/funciones';
-import { createTournament } from '@shared/api/tournaments';
+import { createTournament, updateTournament, uploadTournamentLogo } from '@shared/api/tournaments';
+import { FileUploadButton } from '@components/FileUploadButton';
+import { fileToBase64 } from '@shared/utils/fileUtils';
 import { getTodayLocalDateString } from '@shared/utils/dateUtils';
 import type { RootState } from '@shared/store';
 import type { AgeCategory, CategoryType } from '@shared/store/slices/tournamentSlice';
@@ -65,14 +65,6 @@ const TODOS_LOS_DEPORTES = [
 
 const SPORTS = TODOS_LOS_DEPORTES.filter(({ value }) => MOSTRAR_FUTSAL || value !== 'futsal');
 
-const ProBadge = () => (
-  <Chip
-    label="PRO"
-    size="small"
-    sx={{ ml: 1, fontWeight: 700, background: heroGradient, color: 'white', fontSize: '0.7rem' }}
-  />
-);
-
 export type CreateTournamentPageProps = {
   embedded?: boolean;
   onClose?: () => void;
@@ -98,9 +90,6 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
   } = useSelector((state: RootState) => state.tournament);
 
   const isLoggedIn = useSelector((state: RootState) => state.auth.isLoggedIn);
-  const userPlan = useSelector((state: RootState) => state.auth.user?.plan || 'free');
-  const isPro = userPlan === 'pro' || userPlan === 'fullPro';
-  const showProBadge = isLoggedIn && !isPro;
   const currentYear = new Date().getFullYear();
 
   useEffect(() => {
@@ -141,6 +130,8 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
 
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [logo, setLogo] = useState<{ file: File; dataUrl: string } | null>(null);
+  const [isPublic, setIsPublic] = useState(false);
   // Errores por campo: 'sport', 'name', 'endDate', 'cat:<id>:name', 'cat:<id>:minBirthYear', 'cat:<id>:maxBirthYear'
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const fieldError = (key: string) => fieldErrors[key];
@@ -181,7 +172,7 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
     async (e: React.FormEvent) => {
       e.preventDefault();
       if (!isLoggedIn) {
-        navigate('/register', { state: { from: '/dashboard' } });
+        navigate('/login', { state: { from: '/dashboard' } });
         return;
       }
       setSubmitError('');
@@ -197,7 +188,8 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
       }
       setSubmitting(true);
       try {
-        await createTournament({
+        const creado = await createTournament({
+          isPublic,
           name: name.trim(),
           sport,
           categoryType: categoryType === 'subcategories' ? 'none' : categoryType,
@@ -217,6 +209,15 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
                 }))
               : undefined,
         });
+        if (logo) {
+          // El torneo ya existe: si el logo falla se puede subir después desde el torneo.
+          try {
+            const { url } = await uploadTournamentLogo(creado.id, logo.dataUrl, logo.file.name, logo.file.type);
+            await updateTournament(creado.id, { logoUrl: url });
+          } catch {
+            window.alert(t('gestion.logoFailed'));
+          }
+        }
         dispatch(resetTournament());
         if (embedded && onClose) onClose();
         else navigate('/');
@@ -246,6 +247,8 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
       embedded,
       onClose,
       validate,
+      logo,
+      isPublic,
     ]
   );
 
@@ -557,36 +560,30 @@ export const CreateTournamentPage = (props: CreateTournamentPageProps = {}) => {
                   </CardContent>
                 </Card>
 
-                {/* PRO sections */}
-                <Card elevation={0} sx={{ mb: 3, border: '1px solid', borderColor: 'divider', borderRadius: 2, opacity: isPro ? 1 : 0.7 }}>
+                <Card elevation={0} sx={{ mb: 3, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
                   <CardContent>
-                    <Typography variant="subtitle1" fontWeight={600} gutterBottom sx={{ display: 'flex', alignItems: 'center' }}>
-                      {t('tournament.pro.title')}
-                      {showProBadge && <ProBadge />}
+                    <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+                      {t('gestion.logoAndVisibility')}
                     </Typography>
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 2 }}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <ImageIcon color={isPro ? 'primary' : 'disabled'} />
-                        <Typography variant="body2" color="text.secondary">
-                          {t('tournament.pro.logo')}
-                        </Typography>
-                        {showProBadge && <ProBadge />}
-                      </Box>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <PublicIcon color={isPro ? 'primary' : 'disabled'} />
-                        <Typography variant="body2" color="text.secondary">
-                          {t('tournament.pro.makePublic')}
-                        </Typography>
-                        {showProBadge && <ProBadge />}
-                      </Box>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <PaletteIcon color={isPro ? 'primary' : 'disabled'} />
-                        <Typography variant="body2" color="text.secondary">
-                          {t('tournament.pro.customColors')}
-                        </Typography>
-                        {showProBadge && <ProBadge />}
-                      </Box>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, my: 2 }}>
+                      <Avatar variant="rounded" src={logo?.dataUrl} alt="" sx={{ width: 56, height: 56 }}>
+                        <EmojiEventsIcon />
+                      </Avatar>
+                      <FileUploadButton
+                        label={t(logo ? 'gestion.changeLogo' : 'gestion.uploadLogo')}
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        fullWidth={false}
+                        onChange={(file) => file && fileToBase64(file).then((dataUrl) => setLogo({ file, dataUrl }))}
+                      />
+                      {logo && <Button size="small" onClick={() => setLogo(null)}>{t('gestion.removeLogo')}</Button>}
                     </Box>
+                    <FormControlLabel
+                      control={<Switch checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />}
+                      label={t('gestion.tournamentPublic')}
+                    />
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      {t(isPublic ? 'gestion.tournamentPublicHelp' : 'gestion.tournamentPrivateHelp')}
+                    </Typography>
                   </CardContent>
                 </Card>
 

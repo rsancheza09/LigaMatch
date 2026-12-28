@@ -6,6 +6,9 @@ export type AuthUser = {
   name?: string;
   plan?: 'free' | 'pro' | 'fullPro';
   isSuperAdmin?: boolean;
+  roles?: string[];
+  /** El super admin está viendo la app como esta cuenta. */
+  viewingAs?: boolean;
 };
 
 export type AuthResponse = {
@@ -15,29 +18,6 @@ export type AuthResponse = {
 };
 
 export type MeResponse = AuthUser & { teamId?: string };
-
-export async function register(
-  email: string,
-  password: string,
-  name?: string
-): Promise<AuthResponse> {
-  return apiRequest<AuthResponse>('/auth/register', {
-    method: 'POST',
-    body: JSON.stringify({ email, password, name }),
-  });
-}
-
-export async function registerByInvite(
-  email: string,
-  password: string,
-  inviteToken: string,
-  name?: string
-): Promise<AuthResponse> {
-  return apiRequest<AuthResponse>('/auth/register-by-invite', {
-    method: 'POST',
-    body: JSON.stringify({ email, password, inviteToken, name }),
-  });
-}
 
 export async function login(
   email: string,
@@ -57,6 +37,13 @@ export async function updateProfile(name: string | undefined): Promise<MeRespons
   return apiRequest<MeResponse>('/auth/me', {
     method: 'PATCH',
     body: JSON.stringify({ name: name || null }),
+  });
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  return apiRequest<void>('/auth/change-password', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, newPassword }),
   });
 }
 

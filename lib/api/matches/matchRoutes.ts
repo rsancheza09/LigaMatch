@@ -1,7 +1,9 @@
-import { createBadRequest, createForbidden, createNotFound } from '../errors';
+import { createBadRequest, createNotFound } from '../errors';
 import type { Plugin, Request, ResponseToolkit } from '@hapi/hapi';
 import Joi from 'joi';
-import { Match, TeamMember, TeamVenue, Tournament, TournamentAdmin, TournamentGroup, TournamentTeam } from '../models';
+import type { AnyQueryBuilder } from 'objection';
+import { Match, TeamVenue, Tournament, TournamentGroup, TournamentReferee, TournamentTeam } from '../models';
+import { ensureTournamentAdmin, hasTournamentAccess, isTournamentAdmin } from '../utils/permisos';
 import {
   matchCreatePayload,
   matchGeneratePayload,
@@ -9,22 +11,12 @@ import {
   uuidParam,
 } from '../schemas';
 
-async function hasTournamentAccess(userId: string | undefined, tournamentId: string): Promise<boolean> {
-  if (!userId) return false;
-  const isAdmin = await TournamentAdmin.query().findOne({ userId, tournamentId });
-  if (isAdmin) return true;
-  const teamIds = (await TournamentTeam.query().where({ tournamentId }).select('teamId')).map((tt) => tt.teamId);
-  if (teamIds.length === 0) return false;
-  const member = await TeamMember.query().whereIn('teamId', teamIds).where({ userId }).first();
-  return !!member;
-}
-
-async function ensureTournamentAdmin(userId: string, tournamentId: string): Promise<void> {
-  const admin = await TournamentAdmin.query().findOne({ userId, tournamentId });
-  if (!admin) {
-    throw createForbidden(undefined, 'errors.mustBeTournamentAdmin');
-  }
-}
+/** Partido con sus relaciones, sin datos privados del equipo (correo del encargado) ni del árbitro. */
+const conRelaciones = <T extends AnyQueryBuilder>(query: T): T =>
+  query
+    .withGraphFetched('[homeTeam, awayTeam, group, venue, referee]')
+    .modifyGraph('[homeTeam, awayTeam, referee]', (qb: AnyQueryBuilder) => qb.select('id', 'name'))
+    .modifyGraph('[homeTeam, awayTeam]', (qb: AnyQueryBuilder) => qb.select('logoUrl')) as T;
 
 /**
  * Round-robin schedule using the circle method with balanced home/away.
@@ -100,12 +92,10 @@ const listMatches = async (request: Request) => {
     if (!hasAccess) throw createNotFound(request, 'errors.tournamentNotFound');
   }
 
-  const matches = await Match.query()
-    .where({ tournamentId })
-    .withGraphFetched('[homeTeam, awayTeam, group, venue]')
-    .orderBy(['round', 'createdAt']);
-
-  return matches;
+  const matches = await conRelaciones(Match.query().where({ tournamentId })).orderBy(['round', 'createdAt']);
+  if (userId && (await isTournamentAdmin(userId, tournamentId))) return matches;
+  // Las multas y el árbitro asignado son internos; al público solo le llegan las sanciones marcadas como públicas.
+  return matches.map((m) => ({ ...m.toJSON(), matchPenalties: undefined, referee: undefined, refereeId: undefined }));
 };
 
 const createMatch = async (request: Request, h: ResponseToolkit) => {
@@ -185,9 +175,7 @@ const createMatch = async (request: Request, h: ResponseToolkit) => {
     isManual: true,
   });
 
-  const created = await Match.query()
-    .findById(match.id)
-    .withGraphFetched('[homeTeam, awayTeam, group, venue]');
+  const created = await conRelaciones(Match.query().findById(match.id));
   return h.response(created).code(201);
 };
 
@@ -300,10 +288,7 @@ const generateSchedule = async (request: Request, h: ResponseToolkit) => {
 
   await Match.query().insert(inserts);
 
-  const matches = await Match.query()
-    .where({ tournamentId })
-    .withGraphFetched('[homeTeam, awayTeam, group, venue]')
-    .orderBy(['round', 'createdAt']);
+  const matches = await conRelaciones(Match.query().where({ tournamentId })).orderBy(['round', 'createdAt']);
 
   return h.response(matches).code(201);
 };
@@ -370,6 +355,7 @@ const updateMatch = async (request: Request) => {
     awayScore?: number | null;
     status?: string;
     venueId?: string | null;
+    refereeId?: string | null;
     statistics?: Record<string, number> | null;
     matchEvents?: unknown[] | null;
     matchExtraPoints?: { home?: number; away?: number } | null;
@@ -394,6 +380,12 @@ const updateMatch = async (request: Request) => {
       }
     }
     updateData.venueId = payloadTyped.venueId || null;
+  }
+  if (payloadTyped.refereeId !== undefined) {
+    if (payloadTyped.refereeId && !(await TournamentReferee.query().findOne({ tournamentId, userId: payloadTyped.refereeId }))) {
+      throw createBadRequest(request, 'errors.refereeNotInTournament');
+    }
+    updateData.refereeId = payloadTyped.refereeId || null;
   }
   const knex = Match.knex();
   const toJsonb = <T>(val: T): string | null =>
@@ -426,16 +418,12 @@ const updateMatch = async (request: Request) => {
   }
 
   if (Object.keys(updateData).length === 0) {
-    return Match.query()
-      .findById(matchId)
-      .withGraphFetched('[homeTeam, awayTeam, group, venue]');
+    return conRelaciones(Match.query().findById(matchId));
   }
 
   await Match.query().findById(matchId).patch(updateData);
 
-  return Match.query()
-    .findById(matchId)
-    .withGraphFetched('[homeTeam, awayTeam, group, venue]');
+  return conRelaciones(Match.query().findById(matchId));
 };
 
 export const matchRoutes: Plugin<void> = {

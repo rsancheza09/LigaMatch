@@ -7,7 +7,9 @@ export class User extends Model {
   email!: string;
   passwordHash!: string;
   name?: string;
-  plan!: 'free' | 'pro';
+  plan!: 'free' | 'pro' | 'fullPro';
+  /** Una cuenta desactivada no puede entrar y sus sesiones dejan de valer. */
+  isActive!: boolean;
   createdAt!: string;
   updatedAt!: string;
 }

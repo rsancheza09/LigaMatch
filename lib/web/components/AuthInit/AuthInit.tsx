@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { me } from '@shared/api/auth';
 import type { RootState } from '@shared/store';
-import { logout, setLoggedIn } from '@shared/store/slices/authSlice';
+import { logout, setLoggedIn, volverASesionPropia } from '@shared/store/slices/authSlice';
 
 type AuthInitProps = {
   children: React.ReactNode;
@@ -25,7 +25,8 @@ export const AuthInit = ({ children }: AuthInitProps) => {
         dispatch(setLoggedIn({ token, user }));
       })
       .catch(() => {
-        dispatch(logout());
+        // Si venció "Ver como", se vuelve a la sesión del super admin.
+        if (!volverASesionPropia()) dispatch(logout());
       });
   }, [dispatch, isLoggedIn]);
 

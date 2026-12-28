@@ -19,12 +19,15 @@ import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import SportsSoccerIcon from '@mui/icons-material/SportsSoccer';
+import GavelIcon from '@mui/icons-material/Gavel';
 import WarningIcon from '@mui/icons-material/Warning';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from '@shared/navegacion';
 
 import { AppBar } from '@components/AppBar';
+import { SanctionsTable } from '@components/Gestion/SanctionsTable';
+import { listSanctions, type Sancion } from '@shared/api/administracion';
 import type { Match } from '@shared/api/matches';
 import { getStatisticsForSport } from '@shared/constants/matchStatistics';
 import { esTorneoPro } from '@shared/api/tournaments';
@@ -33,6 +36,9 @@ import type { StandingRow, StandingsByGroup, Tournament } from '@shared/api/tour
 const logoUrl = '/ligamatch-logo.png';
 
 const defaultTeamLogoUrl = logoUrl;
+
+/** Secciones de la página, en el orden por defecto. */
+export const SECTION_IDS = ['standings', 'matches', 'topScorers', 'sanctions', 'cards'];
 
 const baseTheme = createTheme({
   palette: {
@@ -71,6 +77,12 @@ export function PublicTournamentView({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [matchStatsPopover, setMatchStatsPopover] = useState<{ anchor: HTMLElement; match: Match } | null>(null);
+
+  const [sanciones, setSanciones] = useState<Sancion[]>([]);
+  useEffect(() => {
+    // La API ya deja fuera las sanciones privadas que esta persona no puede ver.
+    listSanctions(tournament.id).then(setSanciones).catch(() => setSanciones([]));
+  }, [tournament.id]);
 
   const topScorers = useMemo(() => {
     const map = new Map<string, { playerName: string; teamName: string; goals: number }>();
@@ -118,8 +130,9 @@ export function PublicTournamentView({
   }, [matches]);
 
   const customColors = tournament.publicPageColors;
-  const sectionOrder = customColors?.sectionOrder?.length ? customColors.sectionOrder : ['matches', 'standings', 'topScorers', 'cards'];
-  const sectionVisibility = customColors?.sectionVisibility ?? { matches: true, standings: true, topScorers: true, cards: true };
+  // Las secciones que no existían cuando se guardó el orden salen al final.
+  const sectionOrder = [...new Set([...(customColors?.sectionOrder ?? []), ...SECTION_IDS])];
+  const sectionVisibility = customColors?.sectionVisibility ?? {};
   const visibleSections = sectionOrder.filter((id) => sectionVisibility[id] !== false);
   const isSoccerFutsal = tournament.sport === 'soccer' || tournament.sport === 'futsal';
   const tournamentIsPro = esTorneoPro(tournament);
@@ -259,6 +272,7 @@ export function PublicTournamentView({
                           <Table size="small" sx={{ minWidth: 400 }}>
                             <TableHead>
                               <TableRow>
+                                <TableCell sx={{ fontWeight: 600 }}>{t('schedule.roundColumn')}</TableCell>
                                 {matches.some((m) => m.group) && (
                                   <TableCell sx={{ fontWeight: 600 }}>{t('tournament.matches.group')}</TableCell>
                                 )}
@@ -271,6 +285,7 @@ export function PublicTournamentView({
                             <TableBody>
                               {matches.map((m) => (
                                 <TableRow key={m.id} hover>
+                                  <TableCell sx={{ color: 'text.secondary' }}>{m.round}</TableCell>
                                   {matches.some((x) => x.group) && (
                                     <TableCell sx={{ color: 'text.secondary' }}>{m.group?.name ?? '—'}</TableCell>
                                   )}
@@ -314,7 +329,7 @@ export function PublicTournamentView({
                                     </Box>
                                   </TableCell>
                                   <TableCell sx={{ color: 'text.secondary' }}>
-                                    {m.scheduledAt ? new Date(m.scheduledAt).toLocaleString() : '—'}
+                                    {m.scheduledAt ? new Date(m.scheduledAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '—'}
                                   </TableCell>
                                 </TableRow>
                               ))}
@@ -461,6 +476,21 @@ export function PublicTournamentView({
                   </Card>
                 );
               }
+              if (sectionId === 'sanctions') {
+                return (
+                  <Card key="sanctions" elevation={0} sx={{ mb: 4, borderRadius: 3, border: '1px solid', borderColor: 'divider' }}>
+                    <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+                        <GavelIcon sx={{ color: 'secondary.main', fontSize: 28 }} />
+                        <Typography variant="h6" fontWeight={600}>
+                          {t('sanctions.title')}
+                        </Typography>
+                      </Box>
+                      <SanctionsTable sanciones={sanciones} />
+                    </CardContent>
+                  </Card>
+                );
+              }
               if (sectionId === 'topScorers' && isSoccerFutsal) {
                 return (
                   <Card
@@ -581,7 +611,7 @@ export function PublicTournamentView({
                       {m.homeTeam?.name ?? '-'} vs {m.awayTeam?.name ?? '-'}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      {t('tournament.matches.scheduledAt')}: {m.scheduledAt ? new Date(m.scheduledAt).toLocaleString() : '—'}
+                      {t('tournament.matches.scheduledAt')}: {m.scheduledAt ? new Date(m.scheduledAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '—'}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                       {t('tournament.matches.venue')}: {m.venue?.name ?? tournament.isSingleVenue ? (tournament.venueName ?? '—') : '—'}

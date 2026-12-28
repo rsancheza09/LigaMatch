@@ -123,12 +123,14 @@ export type Team = {
   isTournamentAdmin?: boolean;
   /** Resolved owner (when team has ownerEmail). */
   owner?: { email: string; name?: string };
+  managers?: Array<{ id: string; name?: string | null; email: string }>;
 }
 
 export type CreateTeamPayload = {
   name: string;
   description?: string;
-  ownerEmail: string;
+  /** Cuenta existente que manejará el equipo. */
+  ownerEmail?: string;
 };
 
 export type AddPlayerPayload = {
@@ -148,6 +150,12 @@ export type AddPlayerPayload = {
   photoUrl?: string | null;
   documents?: Array<{ documentType: string; fileUrl: string; fileName?: string; mimeType?: string }>;
 };
+
+/** Respuesta cuando el cambio queda esperando la aprobación de un administrador. */
+export type CambioPendiente = { id: string; status: 'pending'; message?: string };
+
+export const quedoPendiente = (r: unknown): r is CambioPendiente =>
+  !!r && typeof r === 'object' && (r as { status?: string }).status === 'pending';
 
 export type AddPlayerResponse = Player | {
   id: string;
@@ -174,7 +182,7 @@ export type UpdatePlayerPayload = {
 };
 
 /** Payload of a player change request (add/edit). API may return more fields. */
-export type PlayerChangeRequestPayload = {
+export type PlayerChangeRequestPayload = Partial<Pick<TeamTechnicalStaff, 'fullName' | 'type' | 'coachLicense'>> & {
   name?: string;
   firstName?: string | null;
   lastName?: string | null;
@@ -196,6 +204,10 @@ export type PlayerChangeRequestItem = {
   tournamentId: string;
   teamId: string;
   playerId: string | null;
+  /** 'staff': la solicitud es sobre el cuerpo técnico. */
+  subject?: 'player' | 'staff';
+  staffId?: string | null;
+  staff?: Partial<TeamTechnicalStaff> | null;
   type: 'add' | 'edit' | 'delete';
   payload: PlayerChangeRequestPayload;
   requestedByUserId: string;
@@ -222,8 +234,8 @@ export type AvailableTeam = {
 export async function createTeam(
   tournamentId: string,
   payload: CreateTeamPayload
-): Promise<Team & { inviteUrl?: string }> {
-  return apiRequest<Team & { inviteUrl?: string }>(`/tournaments/${tournamentId}/teams`, {
+): Promise<Team> {
+  return apiRequest<Team>(`/tournaments/${tournamentId}/teams`, {
     method: 'POST',
     body: JSON.stringify(payload),
   });
@@ -250,6 +262,15 @@ export async function addExistingTeam(
 
 export async function getMyTeams(): Promise<Team[]> {
   return apiRequest<Team[]>('/teams/mine');
+}
+
+export async function updateTeam(teamId: string, payload: { name?: string; description?: string; logoUrl?: null }): Promise<Team> {
+  return apiRequest<Team>(`/teams/${teamId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+}
+
+/** Sube el logo del equipo (imagen como data URL). */
+export async function uploadTeamLogo(teamId: string, fileBase64: string): Promise<{ logoUrl: string }> {
+  return apiRequest<{ logoUrl: string }>(`/teams/${teamId}/logo`, { method: 'POST', body: JSON.stringify({ fileBase64 }) });
 }
 
 export async function getTeam(teamId: string): Promise<Team> {
@@ -286,7 +307,7 @@ export async function setPlayerCategoryForTournament(
   teamId: string,
   playerId: string,
   payload: SetPlayerCategoryPayload
-): Promise<{ id: string; tournamentAgeCategoryId: string; tournamentAgeCategory?: { id: string; name: string } }> {
+): Promise<CambioPendiente | { id: string; tournamentAgeCategoryId: string }> {
   return apiRequest(`/teams/${teamId}/players/${playerId}/category`, {
     method: 'PATCH',
     body: JSON.stringify(payload),
@@ -455,8 +476,8 @@ export type AddTechnicalStaffPayload = {
 export async function addTechnicalStaff(
   teamId: string,
   payload: AddTechnicalStaffPayload
-): Promise<TeamTechnicalStaff> {
-  return apiRequest<TeamTechnicalStaff>(`/teams/${teamId}/technical-staff`, {
+): Promise<TeamTechnicalStaff | CambioPendiente> {
+  return apiRequest<TeamTechnicalStaff | CambioPendiente>(`/teams/${teamId}/technical-staff`, {
     method: 'POST',
     body: JSON.stringify(payload),
   });
@@ -466,14 +487,14 @@ export async function updateTechnicalStaff(
   teamId: string,
   staffId: string,
   payload: Partial<AddTechnicalStaffPayload>
-): Promise<TeamTechnicalStaff> {
-  return apiRequest<TeamTechnicalStaff>(`/teams/${teamId}/technical-staff/${staffId}`, {
+): Promise<TeamTechnicalStaff | CambioPendiente> {
+  return apiRequest<TeamTechnicalStaff | CambioPendiente>(`/teams/${teamId}/technical-staff/${staffId}`, {
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
 }
 
-export async function removeTechnicalStaff(teamId: string, staffId: string): Promise<void> {
+export async function removeTechnicalStaff(teamId: string, staffId: string): Promise<{ success?: boolean } | CambioPendiente> {
   return apiRequest(`/teams/${teamId}/technical-staff/${staffId}`, { method: 'DELETE' });
 }
 
@@ -507,13 +528,4 @@ export async function updateUniform(
 
 export async function removeUniform(teamId: string, uniformId: string): Promise<void> {
   return apiRequest(`/teams/${teamId}/uniforms/${uniformId}`, { method: 'DELETE' });
-}
-
-export async function getInvitationByToken(token: string): Promise<{
-  token: string;
-  email: string;
-  teamName: string;
-  tournamentName: string;
-}> {
-  return apiRequest(`/invitations/${token}`);
 }

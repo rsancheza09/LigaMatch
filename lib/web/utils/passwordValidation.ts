@@ -36,3 +36,22 @@ export function validatePassword(password: string): PasswordValidation {
       HAS_SPECIAL.test(password),
   };
 }
+
+/** Contraseña al azar que cumple el patrón, sin caracteres que se confunden al dictarla (0/O, 1/l/I). */
+export function generarContrasena(): string {
+  const grupos = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghjkmnpqrstuvwxyz', '23456789', '!#%*+-='];
+  const azar = (n: number) => {
+    const tope = 2 ** 32 - (2 ** 32 % n);
+    let v: number;
+    do v = crypto.getRandomValues(new Uint32Array(1))[0];
+    while (v >= tope);
+    return v % n;
+  };
+  const uno = (s: string) => s[azar(s.length)];
+  const letras = [...grupos.map(uno), ...Array.from({ length: 8 }, () => uno(grupos.slice(0, 3).join('')))];
+  for (let i = letras.length - 1; i > 0; i--) {
+    const j = azar(i + 1);
+    [letras[i], letras[j]] = [letras[j], letras[i]];
+  }
+  return letras.join('');
+}

@@ -5,7 +5,7 @@ Plataforma para crear y gestionar torneos de **fútbol**. Fútbol sala está ocu
 Una sola app **Next.js** (igual que Ficha Tica): las pantallas son rutas de `app/` y la API vive en `/api` dentro de la misma app.
 Se despliega en **Vercel** con la base de datos y los archivos en **Supabase**.
 
-**Funcionalidades principales:** torneos (crear, editar, grupos, sede única, categorías por edad), equipos e invitaciones, jugadores (datos extendidos, padre/madre/encargado con cédula y teléfono, documentos y foto), sedes por equipo, calendario round-robin, resultados, clasificación, notificaciones, mensajería, reportes PDF (Pro), subida de imágenes. Ver [DEVELOPMENT_GUIDE.md](./DEVELOPMENT_GUIDE.md) para el estado detallado.
+**Funcionalidades principales:** torneos (crear, editar, grupos, sede única, categorías por edad), equipos, perfiles y permisos, sanciones, programación por jornada, jugadores (datos extendidos, padre/madre/encargado con cédula y teléfono, documentos y foto), sedes por equipo, calendario round-robin, resultados, clasificación, notificaciones, mensajería, reportes PDF (Pro), subida de imágenes. Ver [DEVELOPMENT_GUIDE.md](./DEVELOPMENT_GUIDE.md) para el estado detallado.
 
 ## Stack
 
@@ -37,7 +37,7 @@ Sin `.env.local`, la app usa la base de `npm run db:reset`. Para cambiar algo, c
 
    Los datos de prueba (`npm run db:seed`) son solo para desarrollo: no los corras en producción.
 3. **Storage**: en Project Settings → API copia la URL del proyecto y la clave secreta (`sb_secret_…` o `service_role`). Los buckets `jugadores` (privado) y `torneos` (público) se crean solos al subir el primer archivo.
-4. **Vercel**: importa el repositorio (detecta Next.js solo) y agrega las variables de `.env.example`: `DATABASE_URL` (la del pooler), `JWT_SECRET`, `APP_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y, si los usas, `SMTP_URL`, `SMTP_FROM`, `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` (clave real) y `OPENAI_API_KEY`.
+4. **Vercel**: importa el repositorio (detecta Next.js solo) y agrega las variables de `.env.example`: `DATABASE_URL` (la del pooler), `JWT_SECRET`, `APP_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y, si los usas, `SMTP_URL`, `SMTP_FROM` y `OPENAI_API_KEY`.
 
 Límite de Vercel: cada petición puede traer como máximo 4,5 MB, así que una foto o documento más grande que eso (unos 3 MB antes de pasarlo a base64) no se puede subir.
 
@@ -140,15 +140,20 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
   -d '{"body":"Message for selected teams.","teamIds":["TEAM_UUID_1","TEAM_UUID_2"]}' "http://localhost:3000/api/tournaments/TOURNAMENT_ID/messages/broadcast"
 ```
 
-### Team Management Flow
+### Perfiles
 
-1. **Tournament admin** (e.g. `demo@ligamatch.local`): Log in, open a tournament you created, click **Add team**.
-2. **Create team**: Enter team name, description (optional), and owner email. An invitation is sent (or the invite link is copied to clipboard if SMTP is not configured).
-3. **Team owner**: Receives email with link like `http://localhost:3000/register?invite=<token>`. Clicks link, creates account (email is pre-filled and locked).
-4. **After registration**: User is redirected to the team page and can add players.
-5. **Age categories**: If the tournament has age categories (e.g. Campeonato Juvenil de Fútbol Sala), the team owner can assign each player to a category (U12, U14, etc.) when adding them.
+No hay registro abierto: el Super Admin crea las cuentas en **Panel → Usuarios** y asigna torneos y equipos. Una persona puede tener varios perfiles.
 
-**Email (optional)**: Set `SMTP_URL` or `SMTP_HOST`/`SMTP_PORT` in `.env.local` to send real invitation emails. Without SMTP, the invite URL is logged to the console and copied to the clipboard when creating a team.
+| Perfil | Rol | Puede |
+| --- | --- | --- |
+| Super Admin | `system_admin` | Todo: crear torneos y cuentas, y lo que puede cada uno de los otros perfiles |
+| Admin | `tournament_admin` | Administrar solo sus torneos: equipos, partidos, arbitraje, sanciones y aprobaciones |
+| Encargado de Equipo | `team_admin` | Logo, datos y sedes de su equipo; programar sus partidos de local. Jugadores y cuerpo técnico quedan por aprobar |
+| Arbitraje | `referee` | Ver los partidos que tiene asignados |
+
+- **Programación**: el admin pone una fecha y hora límite por jornada. El encargado local pone la fecha hasta ese límite; si el partido ya tenía fecha, el cambio espera la aprobación del admin.
+- **Sanciones**: las públicas salen en la página del torneo; las privadas solo las ven los administradores y el encargado del equipo sancionado.
+- **Ver como**: el Super Admin puede usar la app con la cuenta de otra persona (menú de usuario o Usuarios). Dura una hora como máximo y no da acceso a sus mensajes, su contraseña ni sus datos de perfil. Los cambios que haga son reales.
 
 ## Comandos
 

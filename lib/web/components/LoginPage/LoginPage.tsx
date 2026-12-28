@@ -15,7 +15,7 @@ import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch } from 'react-redux';
-import { Link, useLocation, useNavigate } from '@shared/navegacion';
+import { Link, useNavigate } from '@shared/navegacion';
 
 import { AppBar } from '@components/AppBar';
 import { login as loginApi } from '@shared/api/auth';
@@ -38,15 +38,12 @@ const theme = createTheme({
 export const LoginPage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const location = useLocation();
   const dispatch = useDispatch();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-
-  const from = (location.state as { from?: string })?.from ?? '/dashboard';
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -157,10 +154,7 @@ export const LoginPage = () => {
                   </Link>
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 2, textAlign: 'center' }}>
-                  {t('auth.login.noAccount')}{' '}
-                  <Link to="/register" state={{ from }} style={{ color: '#2e7d32', fontWeight: 600 }}>
-                    {t('auth.login.registerLink')}
-                  </Link>
+                  {t('auth.login.noAccount')}
                 </Typography>
               </Box>
             </Paper>

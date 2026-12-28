@@ -10,6 +10,11 @@ export async function tieneRol(userId: string, roleName: string): Promise<boolea
   return !!(await UserRole.query().findOne({ userId, roleId: role.id }));
 }
 
+export async function rolesDe(userId: string): Promise<string[]> {
+  const roles = await Role.query().whereIn('id', UserRole.query().where({ userId }).select('roleId')).select('name');
+  return roles.map((r) => r.name);
+}
+
 export async function requireRole(request: Request, roleName: string): Promise<void> {
   const { userId } = request.auth.credentials as { userId: string };
   const role = await Role.query().findOne({ name: roleName });
