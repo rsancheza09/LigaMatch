@@ -1,6 +1,7 @@
-import { Avatar, Box, IconButton, Paper, Typography } from '@mui/material';
+import { Avatar, Box, Button, IconButton, Paper, Typography } from '@mui/material';
 import GroupsIcon from '@mui/icons-material/Groups';
 import InfoIcon from '@mui/icons-material/Info';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Match, MatchTeam } from '@shared/api/matches';
 import { useFechas } from '@components/Gestion/comunes';
@@ -18,11 +19,32 @@ type PartidosProps = {
   onStats: (anchor: HTMLElement, match: Match) => void;
 };
 
-/** Calendario en celular: una tarjeta por partido, agrupadas por jornada. */
+const JORNADAS_POR_PAGINA = 3;
+
+/** La jornada que se está jugando: la última con resultados, o la que sigue si ya se jugó completa. */
+const jornadaActual = (matches: Match[], jornadas: number[]): number => {
+  const ultima = Math.max(...matches.filter((m) => m.status === 'played').map((m) => m.round));
+  const i = jornadas.indexOf(ultima);
+  if (i < 0) return 0;
+  const completa = matches.every((m) => m.round !== ultima || m.status === 'played');
+  return completa ? Math.min(i + 1, jornadas.length - 1) : i;
+};
+
+/** Calendario en celular: una tarjeta por partido, agrupadas por jornada y de a tres jornadas por página. */
 export const MatchCards = ({ matches, sedeUnica, onStats }: PartidosProps) => {
   const { t } = useTranslation();
   const { fechaHora } = useFechas();
   const jornadas = [...new Set(matches.map((m) => m.round))].sort((a, b) => a - b);
+  const inicio = useRef<HTMLDivElement>(null);
+  /** null: la persona no ha cambiado de página y se muestra la de la jornada actual. */
+  const [elegida, setElegida] = useState<number | null>(null);
+  const paginas = Math.ceil(jornadas.length / JORNADAS_POR_PAGINA);
+  const pagina = Math.min(elegida ?? Math.floor(jornadaActual(matches, jornadas) / JORNADAS_POR_PAGINA), Math.max(paginas - 1, 0));
+  const visibles = jornadas.slice(pagina * JORNADAS_POR_PAGINA, (pagina + 1) * JORNADAS_POR_PAGINA);
+  const irA = (p: number) => {
+    setElegida(p);
+    inicio.current?.scrollIntoView({ block: 'start' });
+  };
 
   const equipo = (team: MatchTeam | undefined, goles: number | null, rival: number | null) => {
     const gano = goles != null && rival != null && goles > rival;
@@ -36,8 +58,8 @@ export const MatchCards = ({ matches, sedeUnica, onStats }: PartidosProps) => {
   };
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-      {jornadas.map((round) => (
+    <Box ref={inicio} sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, scrollMarginTop: 128 }}>
+      {visibles.map((round) => (
         <Box key={round}>
           <Typography component="h3" variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
             {t('schedule.round', { round })}
@@ -45,6 +67,7 @@ export const MatchCards = ({ matches, sedeUnica, onStats }: PartidosProps) => {
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             {matches
               .filter((m) => m.round === round)
+              .sort((a, b) => (a.scheduledAt ? Date.parse(a.scheduledAt) : Infinity) - (b.scheduledAt ? Date.parse(b.scheduledAt) : Infinity) || 0)
               .map((m) => (
                 <Paper key={m.id} variant="outlined" data-testid="tarjeta-partido" sx={{ p: 1.5, borderRadius: 2 }}>
                   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -66,6 +89,15 @@ export const MatchCards = ({ matches, sedeUnica, onStats }: PartidosProps) => {
           </Box>
         </Box>
       ))}
+      {paginas > 1 && (
+        <Box component="nav" aria-label={t('schedule.pages')} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+          <Button size="small" disabled={pagina === 0} onClick={() => irA(pagina - 1)}>{t('schedule.previous')}</Button>
+          <Typography variant="body2" color="text.secondary" textAlign="center">
+            {t(visibles.length > 1 ? 'schedule.roundRange' : 'schedule.roundLast', { from: visibles[0], to: visibles[visibles.length - 1], total: jornadas[jornadas.length - 1] })}
+          </Typography>
+          <Button size="small" disabled={pagina === paginas - 1} onClick={() => irA(pagina + 1)}>{t('schedule.next')}</Button>
+        </Box>
+      )}
     </Box>
   );
 };

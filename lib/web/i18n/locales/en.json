@@ -901,7 +901,12 @@
     "venue": "Venue",
     "noVenue": "No venue",
     "reason": "Reason for the change",
-    "sendRequest": "Send request"
+    "sendRequest": "Send request",
+    "pages": "Schedule pages",
+    "previous": "Previous",
+    "next": "Next",
+    "roundRange": "Rounds {{from}} to {{to}} of {{total}}",
+    "roundLast": "Round {{from}} of {{total}}"
   },
   "referee": {
     "title": "My matches",

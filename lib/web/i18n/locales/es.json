@@ -901,7 +901,12 @@
     "venue": "Sede",
     "noVenue": "Sin sede",
     "reason": "Motivo del cambio",
-    "sendRequest": "Enviar solicitud"
+    "sendRequest": "Enviar solicitud",
+    "pages": "Páginas del calendario",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "roundRange": "Jornadas {{from}} a {{to}} de {{total}}",
+    "roundLast": "Jornada {{from}} de {{total}}"
   },
   "referee": {
     "title": "Mis partidos",

@@ -297,3 +297,30 @@ test("el super admin crea datos de prueba y entra a cada perfil con un clic", as
   expect(await llamar(superAdmin, "GET", "/demo", 200)).toEqual({ tournament: null, accounts: [] });
   await llamar(superAdmin, "GET", `/tournaments/${torneo.slug}`, 200);
 });
+
+test("el calendario en celular muestra tres jornadas por página y abre en la actual", async ({ page, request }) => {
+  const { llamar, admin, torneo, local, visita, partido } = await preparar(request);
+  await llamar(admin, "PATCH", `/tournaments/${torneo.id}`, 200, { isPublic: true });
+  const jugado = { homeScore: 1, awayScore: 0, status: "played" };
+  const ids = [partido.id];
+  for (const round of [2, 3, 4]) {
+    const m = await llamar(admin, "POST", `/tournaments/${torneo.id}/matches`, 201, { homeTeamId: local.id, awayTeamId: visita.id, round });
+    ids.push(m.id);
+  }
+  const jornada = (n: number) => page.getByRole("heading", { name: `Jornada ${n}`, exact: true });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/tournaments/${torneo.slug}`);
+  await expect(page.getByTestId("tarjeta-partido")).toHaveCount(3);
+  await expect(jornada(1)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Anterior", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await expect(jornada(4)).toBeInViewport();
+  await expect(page.getByTestId("tarjeta-partido")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Siguiente", exact: true })).toBeDisabled();
+
+  for (const id of ids.slice(0, 3)) await llamar(admin, "PATCH", `/tournaments/${torneo.id}/matches/${id}`, 200, jugado);
+  await page.reload();
+  await expect(jornada(4)).toBeVisible();
+  await expect(jornada(1)).toHaveCount(0);
+});
