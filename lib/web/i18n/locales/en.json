@@ -819,11 +819,20 @@
   },
   "viewAs": {
     "title": "View as",
-    "help": "Choose a profile and an account to use LigaMatch the way that person sees it. It lasts up to one hour and you can go back at any time.",
+    "help": "Use LigaMatch the way each profile sees it, without another password. It lasts up to one hour and you can go back at any time.",
     "empty": "There are no active accounts with this profile. Create one in Users.",
     "banner": "You are viewing as {{name}}",
     "realChanges": "The changes you make are really saved.",
-    "back": "Back to Super Admin"
+    "back": "Back to Super Admin",
+    "demoTitle": "Test data",
+    "demoMissing": "Create a private tournament with made-up teams, players, matches and requests, and one account for each profile. It does not touch your tournaments.",
+    "demoReady": "Enter the test tournament with any profile:",
+    "demoCreate": "Create test data",
+    "demoReset": "Reset",
+    "demoDelete": "Delete test data",
+    "demoResetConfirm": "Changes made in the test tournament are lost and it is created again.",
+    "demoDeleteConfirm": "The test tournament and its three accounts are deleted.",
+    "others": "Other accounts"
   },
   "sanctions": {
     "title": "Team sanctions",

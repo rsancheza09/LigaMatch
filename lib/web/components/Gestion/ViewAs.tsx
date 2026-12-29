@@ -2,7 +2,7 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, List, L
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { listUsers, viewAsUser, type Perfil, type Usuario } from '@shared/api/administracion';
+import { deleteDemo, getDemo, listUsers, resetDemo, viewAsUser, type DatosPrueba, type Perfil, type Usuario } from '@shared/api/administracion';
 import type { AuthUser } from '@shared/store/slices/authSlice';
 import { empezarVerComo, volverASesionPropia } from '@shared/store/slices/authSlice';
 import { useAccion } from './comunes';
@@ -14,34 +14,89 @@ export const ViewAsDialog = ({ onClose }: { onClose: () => void }) => {
   const { t } = useTranslation();
   const [perfil, setPerfil] = useState<Perfil>('tournament_admin');
   const [usuarios, setUsuarios] = useState<Usuario[] | null>(null);
+  const [demo, setDemo] = useState<DatosPrueba | null>(null);
+  const [confirmar, setConfirmar] = useState<'demoReset' | 'demoDelete' | null>(null);
   const { ocupado, error, setError, ejecutar } = useAccion();
 
   useEffect(() => {
-    listUsers()
-      .then(setUsuarios)
+    Promise.all([listUsers(), getDemo()])
+      .then(([cuentas, datos]) => {
+        setUsuarios(cuentas);
+        setDemo(datos);
+      })
       .catch((e: Error) => {
         setUsuarios([]);
         setError(e.message);
       });
   }, [setError]);
 
-  const cuentas = usuarios?.filter((u) => u.isActive && u.roles.includes(perfil) && !u.roles.includes('system_admin'));
+  const cuentas = usuarios?.filter(
+    (u) => u.isActive && u.roles.includes(perfil) && !u.roles.includes('system_admin') && !demo?.accounts.some((c) => c.id === u.id)
+  );
+  const entrar = (id: string) => ejecutar(async () => empezarVerComo(await viewAsUser(id)));
+  const reiniciar = () => ejecutar(async () => setDemo(await resetDemo()));
+  const borrar = () =>
+    ejecutar(async () => {
+      await deleteDemo();
+      setDemo({ tournament: null, accounts: [] });
+    });
+  const hayDemo = !!demo && (!!demo.tournament || demo.accounts.length > 0);
 
   return (
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>{t('viewAs.title')}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{t('viewAs.help')}</Typography>
+        {error && <Typography role="alert" variant="body2" color="error" sx={{ mb: 2 }}>{error}</Typography>}
+        {demo && (
+          <Box role="group" aria-label={t('viewAs.demoTitle')} sx={{ p: 2, mb: 3, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+            <Typography variant="subtitle1" component="h3" fontWeight={600}>{t('viewAs.demoTitle')}</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{t(hayDemo ? 'viewAs.demoReady' : 'viewAs.demoMissing')}</Typography>
+            {!hayDemo && <Button variant="contained" disabled={ocupado} onClick={reiniciar}>{t('viewAs.demoCreate')}</Button>}
+            {hayDemo && (
+              <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1 }}>
+                {demo.accounts.map((c) => (
+                  <Button key={c.id} variant="contained" disabled={ocupado} onClick={() => entrar(c.id)} sx={{ flex: 1, textTransform: 'none' }}>
+                    {t(`users.role.${c.role}`)}
+                  </Button>
+                ))}
+              </Box>
+            )}
+            {hayDemo && !confirmar && (
+              <Box sx={{ mt: 1.5, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                <Button size="small" disabled={ocupado} onClick={() => setConfirmar('demoReset')}>{t('viewAs.demoReset')}</Button>
+                <Button size="small" color="error" disabled={ocupado} onClick={() => setConfirmar('demoDelete')}>{t('viewAs.demoDelete')}</Button>
+              </Box>
+            )}
+            {hayDemo && confirmar && (
+              <Box sx={{ mt: 1.5 }}>
+                <Typography variant="body2">{t(`viewAs.${confirmar}Confirm`)}</Typography>
+                <Button
+                  size="small"
+                  color={confirmar === 'demoDelete' ? 'error' : 'primary'}
+                  disabled={ocupado}
+                  onClick={async () => {
+                    await (confirmar === 'demoDelete' ? borrar() : reiniciar());
+                    setConfirmar(null);
+                  }}
+                >
+                  {t(`viewAs.${confirmar}`)}
+                </Button>
+                <Button size="small" color="inherit" disabled={ocupado} onClick={() => setConfirmar(null)}>{t('gestion.cancel')}</Button>
+              </Box>
+            )}
+          </Box>
+        )}
+        <Typography variant="subtitle1" component="h3" fontWeight={600} sx={{ mb: 1 }}>{t('viewAs.others')}</Typography>
         <ToggleButtonGroup exclusive fullWidth size="small" color="primary" value={perfil} onChange={(_, p: Perfil | null) => p && setPerfil(p)}>
           {PERFILES.map((p) => (
             <ToggleButton key={p} value={p} sx={{ textTransform: 'none' }}>{t(`users.role.${p}`)}</ToggleButton>
           ))}
         </ToggleButtonGroup>
-        {error && <Typography role="alert" variant="body2" color="error" sx={{ mt: 2 }}>{error}</Typography>}
         {cuentas?.length === 0 && <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>{t('viewAs.empty')}</Typography>}
         <List>
           {cuentas?.map((u) => (
-            <ListItemButton key={u.id} disabled={ocupado} onClick={() => ejecutar(async () => empezarVerComo(await viewAsUser(u.id)))}>
+            <ListItemButton key={u.id} disabled={ocupado} onClick={() => entrar(u.id)}>
               <ListItemText primary={u.name || u.email} secondary={u.name ? u.email : undefined} />
               <VisibilityIcon color="action" fontSize="small" />
             </ListItemButton>

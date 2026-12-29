@@ -253,3 +253,47 @@ test("la página pública usa tarjetas en celular, y las sanciones solo salen co
   for (const id of tarjetas) await expect(page.getByTestId(id)).toHaveCount(0);
   await expect(page.getByRole("columnheader", { name: "Jornada" })).toBeVisible();
 });
+
+test("el super admin crea datos de prueba y entra a cada perfil con un clic", async ({ page, request }) => {
+  const { llamar, superAdmin, admin, torneo } = await preparar(request);
+  await llamar(admin, "POST", "/demo", 403);
+  await llamar(admin, "DELETE", "/demo", 403);
+  await llamar(superAdmin, "DELETE", "/demo", 204);
+
+  await page.goto("/login");
+  await page.evaluate(({ token, user }) => {
+    localStorage.setItem("ligamatch_token", token);
+    localStorage.setItem("ligamatch_user", JSON.stringify(user));
+  }, { token: superAdmin.headers.authorization.slice(7), user: superAdmin.user });
+  const abrir = async () => {
+    await page.goto("/dashboard");
+    await page.getByRole("banner").getByRole("button", { name: /e2e-/ }).click();
+    await page.getByRole("menuitem", { name: "Ver como" }).click();
+  };
+  await abrir();
+  await page.getByRole("button", { name: "Crear datos de prueba" }).click();
+  for (const [perfil, nombre] of [["Admin", "Admin de prueba"], ["Encargado de Equipo", "Encargado de prueba"], ["Arbitraje", "Árbitro de prueba"]]) {
+    await page.getByRole("group", { name: "Datos de prueba" }).getByRole("button", { name: perfil, exact: true }).click();
+    await expect(page.getByText(`Estás viendo como ${nombre}`)).toBeVisible();
+    await page.getByRole("button", { name: "Volver a Super Admin" }).click();
+    await expect(page.getByRole("button", { name: "Usuarios" })).toBeVisible();
+    await abrir();
+  }
+
+  // Lo pendiente se puede decidir como en un torneo real.
+  const demo = await llamar(superAdmin, "GET", "/demo", 200);
+  const [cambio] = await llamar(superAdmin, "GET", `/tournaments/${demo.tournament.id}/schedule-requests`, 200);
+  await llamar(superAdmin, "POST", `/schedule-requests/${cambio.id}/approve`, 200);
+  expect(await llamar(superAdmin, "GET", `/tournaments/${demo.tournament.id}/sanctions`, 200)).toHaveLength(2);
+
+  // Una cuenta de prueba metida en un torneo real impide borrar; al quitarla, se borra solo lo de prueba.
+  const idAdmin = demo.accounts[0].id;
+  await llamar(superAdmin, "PATCH", `/users/${idAdmin}`, 200, { adminTournamentIds: [demo.tournament.id, torneo.id] });
+  await llamar(superAdmin, "DELETE", "/demo", 409);
+  await llamar(superAdmin, "PATCH", `/users/${idAdmin}`, 200, { adminTournamentIds: [demo.tournament.id] });
+  await page.getByRole("button", { name: "Borrar datos de prueba" }).click();
+  await page.getByRole("button", { name: "Borrar datos de prueba" }).click();
+  await expect(page.getByRole("button", { name: "Crear datos de prueba" })).toBeVisible();
+  expect(await llamar(superAdmin, "GET", "/demo", 200)).toEqual({ tournament: null, accounts: [] });
+  await llamar(superAdmin, "GET", `/tournaments/${torneo.slug}`, 200);
+});

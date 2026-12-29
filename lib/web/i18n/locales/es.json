@@ -819,11 +819,20 @@
   },
   "viewAs": {
     "title": "Ver como",
-    "help": "Elige un perfil y una cuenta para usar LigaMatch como la ve esa persona. Dura una hora como máximo y puedes volver cuando quieras.",
+    "help": "Usa LigaMatch como la ve cada perfil, sin otra contraseña. Dura una hora como máximo y puedes volver cuando quieras.",
     "empty": "No hay cuentas activas con este perfil. Crea una en Usuarios.",
     "banner": "Estás viendo como {{name}}",
     "realChanges": "Los cambios que hagas se guardan de verdad.",
-    "back": "Volver a Super Admin"
+    "back": "Volver a Super Admin",
+    "demoTitle": "Datos de prueba",
+    "demoMissing": "Crea un torneo privado con equipos, jugadores, partidos y solicitudes inventados, y una cuenta para cada perfil. No toca tus torneos.",
+    "demoReady": "Entra al torneo de prueba con el perfil que quieras:",
+    "demoCreate": "Crear datos de prueba",
+    "demoReset": "Dejar como nuevos",
+    "demoDelete": "Borrar datos de prueba",
+    "demoResetConfirm": "Se pierden los cambios hechos en el torneo de prueba y se crea de nuevo.",
+    "demoDeleteConfirm": "Se borran el torneo de prueba y sus tres cuentas.",
+    "others": "Otras cuentas"
   },
   "sanctions": {
     "title": "Sanciones a equipos",
