@@ -827,7 +827,7 @@
   },
   "sanctions": {
     "title": "Sanciones a equipos",
-    "help": "Las públicas se ven en la página del torneo. Las privadas solo las ven los administradores y el encargado del equipo sancionado.",
+    "help": "Las públicas las ve cualquiera que haya iniciado sesión y pueda ver el torneo. Las privadas solo las ven los administradores y el encargado del equipo sancionado. Sin sesión no se muestra ninguna.",
     "add": "Agregar sanción",
     "edit": "Editar sanción",
     "delete": "Eliminar sanción",
@@ -841,7 +841,7 @@
     "visibility": "Visibilidad",
     "public": "Pública",
     "private": "Privada",
-    "publicHelp": "Cualquiera que vea el torneo verá esta sanción.",
+    "publicHelp": "La verá quien haya iniciado sesión y pueda ver el torneo.",
     "privateHelp": "Solo la verán los administradores y el encargado del equipo."
   },
   "staff": {

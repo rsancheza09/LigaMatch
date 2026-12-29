@@ -110,7 +110,7 @@ test("el encargado cambia logo y datos directo, y jugadores y cuerpo técnico co
 test("la sanción privada solo la ven los administradores y el equipo sancionado", async ({ request }) => {
   const { llamar, admin, encargado, rival, arbitro, local, torneo } = await preparar(request);
   const ruta = `/tournaments/${torneo.id}/sanctions`;
-  await llamar(null, "GET", ruta, 403);
+  await llamar(null, "GET", ruta, 401);
   await llamar(admin, "PATCH", `/tournaments/${torneo.id}`, 200, { isPublic: true });
   const base = { teamId: local.id, sanctionDate: "2026-12-01" };
   await llamar(encargado, "POST", ruta, 403, { ...base, reason: "No", isPublic: true });
@@ -118,16 +118,17 @@ test("la sanción privada solo la ven los administradores y el equipo sancionado
   const privada = await llamar(admin, "POST", ruta, 201, { ...base, reason: "Privada", amount: 5000, isPublic: false });
   expect(privada.sanctionDate).toBe("2026-12-01");
 
-  const visibles = async (quien: Sesion | null) =>
+  const visibles = async (quien: Sesion) =>
     ((await llamar(quien, "GET", ruta, 200)) as { reason: string }[]).map((s) => s.reason).sort();
-  expect(await visibles(null)).toEqual(["Pública"]);
+  // Sin sesión no sale ninguna, aunque el torneo y la sanción sean públicos.
+  await llamar(null, "GET", ruta, 401);
   expect(await visibles(rival)).toEqual(["Pública"]);
   expect(await visibles(arbitro)).toEqual(["Pública"]);
   expect(await visibles(encargado)).toEqual(["Privada", "Pública"]);
   expect(await visibles(admin)).toEqual(["Privada", "Pública"]);
 
   await llamar(admin, "PATCH", `${ruta}/${privada.id}`, 200, { isPublic: true });
-  expect(await visibles(null)).toEqual(["Privada", "Pública"]);
+  expect(await visibles(rival)).toEqual(["Privada", "Pública"]);
   await llamar(admin, "DELETE", `${ruta}/${privada.id}`, 204);
 });
 
@@ -215,4 +216,40 @@ test("pantallas: crear un usuario, verlo como árbitro y volver", async ({ page,
 
   await page.getByRole("button", { name: "Volver a Super Admin" }).click();
   await expect(page.getByRole("button", { name: "Usuarios" })).toBeVisible();
+});
+
+test("la página pública usa tarjetas en celular, y las sanciones solo salen con sesión", async ({ page, request }) => {
+  const { llamar, admin, rival, torneo, local, partido } = await preparar(request);
+  await llamar(admin, "PATCH", `/tournaments/${torneo.id}`, 200, { isPublic: true });
+  await llamar(admin, "POST", `/tournaments/${torneo.id}/sanctions`, 201, {
+    teamId: local.id,
+    reason: "Llegó tarde",
+    sanctionDate: "2026-12-26",
+    isPublic: true,
+    amount: null,
+  });
+  await llamar(admin, "PATCH", `/tournaments/${torneo.id}/matches/${partido.id}`, 200, {
+    homeScore: 1,
+    awayScore: 0,
+    status: "played",
+    matchEvents: [{ type: "goal", teamSide: "home", playerName: "Ana Mora" }],
+  });
+  const tarjetas = ["tarjeta-partido", "tarjeta-goleador", "tarjeta-sancion"];
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/tournaments/${torneo.slug}`);
+  await expect(page.getByTestId("tarjeta-goleador")).toHaveCount(1);
+  await expect(page.getByText(/sanci/i)).toHaveCount(0);
+
+  await page.evaluate(({ headers, user }) => {
+    localStorage.setItem("ligamatch_token", headers.authorization.replace("Bearer ", ""));
+    localStorage.setItem("ligamatch_user", JSON.stringify(user));
+  }, rival);
+  await page.reload();
+  for (const id of tarjetas) await expect(page.getByTestId(id)).toHaveCount(1);
+  await expect(page.getByTestId("tarjeta-goleador")).toContainText("Ana Mora");
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const id of tarjetas) await expect(page.getByTestId(id)).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: "Jornada" })).toBeVisible();
 });

@@ -40,6 +40,8 @@ for (const superAdmin of [false, true]) {
     const nombre = `Copa ${randomUUID()}`;
     await page.getByLabel(/Nombre del torneo/i).fill(nombre);
     await page.locator("form button[type=submit]").click();
+    // Al terminar de crear, el panel vuelve solo a Inicio.
+    await expect(page.getByRole("heading", { name: /^Bienvenido/ })).toBeVisible();
     await page.getByRole("button", { name: "Torneos que administro", exact: true }).first().click();
     await expect(page.getByText(nombre).first()).toBeVisible();
   });

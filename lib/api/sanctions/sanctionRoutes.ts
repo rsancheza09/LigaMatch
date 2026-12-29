@@ -15,9 +15,10 @@ const sanciones = () =>
     .withGraphFetched('team')
     .modifyGraph('team', (qb) => qb.select('id', 'name', 'logoUrl'));
 
+/** Sin sesión no hay sanciones, ni siquiera las públicas: la página abierta del torneo no debe mencionarlas. */
 const list = async (request: Request) => {
   const { id: tournamentId } = request.params as { id: string };
-  const userId = (request.auth.credentials as { userId?: string } | null)?.userId;
+  const { userId } = request.auth.credentials as { userId: string };
   const tournament = await Tournament.query().findById(tournamentId);
   if (!tournament) throw createNotFound(request, 'errors.tournamentNotFound');
   if (!tournament.isPublic && !(await hasTournamentAccess(userId, tournamentId))) {
@@ -25,11 +26,10 @@ const list = async (request: Request) => {
   }
 
   const query = sanciones().where({ tournamentId }).orderBy([{ column: 'sanctionDate', order: 'desc' }, { column: 'createdAt', order: 'desc' }]);
-  if (userId && (await isTournamentAdmin(userId, tournamentId))) return query;
+  if (await isTournamentAdmin(userId, tournamentId)) return query;
   // Las privadas solo las ve, además de los administradores, el encargado del equipo sancionado.
   return query.where((qb) => {
-    qb.where({ isPublic: true });
-    if (userId) qb.orWhereIn('teamId', TeamMember.query().where({ userId, isAdmin: true }).select('teamId'));
+    qb.where({ isPublic: true }).orWhereIn('teamId', TeamMember.query().where({ userId, isAdmin: true }).select('teamId'));
   });
 };
 
@@ -81,8 +81,8 @@ export const sanctionRoutes: Plugin<void> = {
   name: 'sanctionRoutes',
   register: (server: Server) => {
     const params = Joi.object({ id: Joi.string().uuid().required(), sanctionId: Joi.string().uuid().required() });
-    const opciones = (description: string, validate: object, mode: 'required' | 'optional' = 'required') => ({
-      auth: { mode },
+    const opciones = (description: string, validate: object) => ({
+      auth: { mode: 'required' as const },
       tags: ['api', 'sanctions'],
       description,
       validate,
@@ -91,7 +91,7 @@ export const sanctionRoutes: Plugin<void> = {
       {
         method: 'GET',
         path: '/tournaments/{id}/sanctions',
-        options: opciones('List team sanctions; private ones only for admins and the sanctioned team', { params: uuidParam }, 'optional'),
+        options: opciones('List team sanctions; private ones only for admins and the sanctioned team', { params: uuidParam }),
         handler: list,
       },
       {

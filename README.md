@@ -152,7 +152,7 @@ No hay registro abierto: el Super Admin crea las cuentas en **Panel → Usuarios
 | Arbitraje | `referee` | Ver los partidos que tiene asignados |
 
 - **Programación**: el admin pone una fecha y hora límite por jornada. El encargado local pone la fecha hasta ese límite; si el partido ya tenía fecha, el cambio espera la aprobación del admin.
-- **Sanciones**: las públicas salen en la página del torneo; las privadas solo las ven los administradores y el encargado del equipo sancionado.
+- **Sanciones**: las públicas salen en la página del torneo solo a quien inició sesión; las privadas solo las ven los administradores y el encargado del equipo sancionado.
 - **Ver como**: el Super Admin puede usar la app con la cuenta de otra persona (menú de usuario o Usuarios). Dura una hora como máximo y no da acceso a sus mensajes, su contraseña ni sus datos de perfil. Los cambios que haga son reales.
 
 ## Comandos

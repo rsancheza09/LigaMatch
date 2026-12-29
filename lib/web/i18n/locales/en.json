@@ -827,7 +827,7 @@
   },
   "sanctions": {
     "title": "Team sanctions",
-    "help": "Public ones show on the tournament page. Private ones are only seen by admins and the manager of the sanctioned team.",
+    "help": "Public ones are seen by anyone signed in who can see the tournament. Private ones are only seen by admins and the manager of the sanctioned team. Signed-out visitors see none.",
     "add": "Add sanction",
     "edit": "Edit sanction",
     "delete": "Delete sanction",
@@ -841,7 +841,7 @@
     "visibility": "Visibility",
     "public": "Public",
     "private": "Private",
-    "publicHelp": "Anyone who can see the tournament will see this sanction.",
+    "publicHelp": "Anyone signed in who can see the tournament will see it.",
     "privateHelp": "Only admins and the team manager will see it."
   },
   "staff": {
