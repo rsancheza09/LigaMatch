@@ -1,31 +1,27 @@
 import { createBadRequest, createForbidden, createNotFound } from '../errors';
 import type { Plugin, Request, ResponseToolkit } from '@hapi/hapi';
-import crypto from 'node:crypto';
 import type { PartialModelObject } from 'objection';
+import { MOSTRAR_PLANES } from '../../web/constants/funciones';
 import {
-  Notification,
   Player,
   PlayerChangeRequest,
   PlayerDocument,
   PlayerTournamentCategory,
-  Role,
   Team,
-  TeamInvitation,
   TeamMember,
   TournamentTeam,
   TeamVenue,
   TeamTechnicalStaff,
   TeamUniform,
   Tournament,
-  TournamentAdmin,
   TournamentAgeCategory,
   User,
-  UserRole,
 } from '../models';
 import type { PlayerChangeRequestPayload } from '../models/PlayerChangeRequest';
 import Joi from 'joi';
 import {
-  inviteTokenParam,
+  accountEmailPayload,
+  imageUploadPayload,
   playerCreatePayload,
   playerUpdatePayload,
   playerSetCategoryPayload,
@@ -34,7 +30,7 @@ import {
   playerExtractFromDocumentPayload,
   teamAddExistingPayload,
   teamCreatePayload,
-  teamInvitePayload,
+  teamUpdatePayload,
   teamVenueCreatePayload,
   teamVenueUpdatePayload,
   teamTechnicalStaffCreatePayload,
@@ -43,198 +39,119 @@ import {
   teamUniformUpdatePayload,
   uuidParam,
 } from '../schemas';
-import { sendTeamInvitation } from '../services/emailService';
-import { readPlayerFile, saveUploadedFileFromBase64 } from '../services/uploadService';
+import { readPlayerFile, saveUploadedFileFromBase64, uploadTournamentImage } from '../services/uploadService';
+import {
+  administradoresDeTorneo,
+  appUrl,
+  asegurarRol,
+  ensureTeamAccess,
+  ensureTournamentAdmin,
+  isTournamentAdmin,
+  notificar,
+} from '../utils/permisos';
 import {
   DocumentExtractionError,
   extractPlayerFieldsFromDocument,
   type DocumentHint,
 } from '../services/documentExtractionService';
 
-async function ensureTournamentAdmin(userId: string, tournamentId: string): Promise<void> {
-  const admin = await TournamentAdmin.query().findOne({ userId, tournamentId });
-  if (!admin) {
-    throw createForbidden(undefined, 'errors.mustBeTournamentAdmin');
-  }
+type SolicitudNueva = Pick<PlayerChangeRequest, 'tournamentId' | 'type' | 'payload'> &
+  Partial<Pick<PlayerChangeRequest, 'subject' | 'playerId' | 'staffId'>>;
+
+/** Avisa a quienes pueden aprobar que hay una solicitud de un equipo. */
+async function avisarSolicitud(req: PlayerChangeRequest, teamName: string): Promise<void> {
+  const requester = await User.query().findById(req.requestedByUserId).select('name', 'email');
+  const accion = { add: 'agregar', edit: 'modificar', delete: 'eliminar' }[req.type];
+  const objeto = req.subject === 'staff' ? 'a una persona del cuerpo técnico' : 'un jugador';
+  await notificar(await administradoresDeTorneo(req.tournamentId), {
+    type: 'player_change_request',
+    title: `Solicitud para ${accion} ${objeto} en ${teamName}`,
+    body: `${requester?.name || requester?.email || 'El encargado'} pide ${accion} ${objeto}. Revisa y aprueba o rechaza.`,
+    link: `${appUrl()}/dashboard?section=tournaments&playerRequestId=${req.id}&teamId=${req.teamId}`,
+    metadata: { requestId: req.id, tournamentId: req.tournamentId, teamId: req.teamId, teamName, requestType: req.type },
+  });
 }
 
-async function ensureTeamAccess(userId: string, teamId: string, requireAdmin = false): Promise<Team> {
-  const team = await Team.query().findById(teamId);
-  if (!team) throw createNotFound(undefined, 'errors.teamNotFound');
-
-  const member = await TeamMember.query().findOne({ teamId, userId });
-  const teamTournamentIds = (await TournamentTeam.query().where({ teamId }).select('tournamentId')).map((tt) => tt.tournamentId);
-  const tournamentAdmin = teamTournamentIds.length > 0
-    ? await TournamentAdmin.query().findOne({ userId }).whereIn('tournamentId', teamTournamentIds)
-    : null;
-
-  if (requireAdmin && !member?.isAdmin && !tournamentAdmin) {
-    throw createForbidden(undefined, 'errors.teamAdminOrTournamentAdmin');
-  }
-  if (!member && !tournamentAdmin) {
-    throw createForbidden(undefined, 'errors.accessDenied');
-  }
-  return team;
+/** Los cambios de un encargado en jugadores o cuerpo técnico quedan pendientes hasta que un administrador los apruebe. */
+async function pedirCambio(h: ResponseToolkit, userId: string, team: Team, solicitud: SolicitudNueva) {
+  const req = await PlayerChangeRequest.query().insert({
+    subject: 'player',
+    ...solicitud,
+    teamId: team.id,
+    requestedByUserId: userId,
+    status: 'pending',
+  });
+  await avisarSolicitud(req, team.name);
+  return h
+    .response({ id: req.id, status: 'pending', message: 'Request sent to tournament administrator for approval' })
+    .code(202);
 }
 
-async function isTournamentAdmin(userId: string, tournamentId: string): Promise<boolean> {
-  const admin = await TournamentAdmin.query().findOne({ userId, tournamentId });
-  return !!admin;
+/** Avisa a quien pidió el cambio que fue aprobado o rechazado. */
+async function avisarDecision(req: PlayerChangeRequest, decision: 'approved' | 'rejected'): Promise<void> {
+  const teamName = req.team?.name ?? 'Equipo';
+  const resultado = decision === 'approved' ? 'aprobada' : 'rechazada';
+  const objeto = req.subject === 'staff' ? 'cuerpo técnico' : 'jugadores';
+  await notificar([req.requestedByUserId], {
+    type: `player_change_request_${decision}`,
+    title: `Solicitud de cambios de ${objeto} ${resultado}`,
+    body: `Tu solicitud de cambios en el equipo "${teamName}" fue ${resultado} por el administrador del torneo.`,
+    link: `${appUrl()}/teams/${req.teamId}`,
+    metadata: { requestId: req.id, teamId: req.teamId, teamName, decision },
+  });
 }
 
-async function notifyTournamentAdminsOfPlayerRequest(
-  tournamentId: string,
-  teamId: string,
-  requestId: string,
-  type: 'add' | 'edit' | 'delete',
-  teamName: string,
-  requesterName?: string
-): Promise<void> {
-  const admins = await TournamentAdmin.query().where({ tournamentId }).select('userId');
-  const appUrl = process.env.APP_URL || 'http://localhost:4000';
-  const typeLabel = type === 'add' ? 'agregar jugador' : type === 'edit' ? 'editar jugador' : 'eliminar jugador';
-  const title = `Solicitud para ${typeLabel} en ${teamName}`;
-  const body = requesterName
-    ? `${requesterName} solicita ${typeLabel}. Revisa y aprueba o rechaza.`
-    : `Solicitud para ${typeLabel}. Revisa y aprueba o rechaza.`;
-
-  for (const { userId } of admins) {
-    await Notification.query().insert({
-      userId,
-      type: 'player_change_request',
-      title,
-      body,
-      link: `${appUrl}/dashboard?section=tournaments&playerRequestId=${requestId}&teamId=${teamId}`,
-      metadata: { requestId, tournamentId, teamId, teamName, requestType: type },
-    });
-  }
+/** Da a una cuenta existente el manejo de un equipo. Las cuentas las crea el super admin. */
+async function asignarEncargado(request: Request, team: Team, email: string): Promise<User> {
+  const user = await User.query().findOne({ email: email.toLowerCase().trim() });
+  if (!user) throw createBadRequest(request, 'errors.accountNotFound');
+  await TeamMember.query().insert({ teamId: team.id, userId: user.id, isAdmin: true }).onConflict(['teamId', 'userId']).merge(['isAdmin']);
+  await asegurarRol(user.id, 'team_admin');
+  if (!team.ownerEmail) await Team.query().findById(team.id).patch({ ownerEmail: user.email });
+  await notificar([user.id], {
+    type: 'team_assigned',
+    title: `Ahora manejas el equipo "${team.name}"`,
+    body: 'Ya puedes actualizar sus datos, jugadores y programación.',
+    link: `${appUrl()}/teams/${team.id}`,
+    metadata: { teamId: team.id, teamName: team.name },
+  });
+  return user;
 }
 
-/** Notify the team owner/requester when their player change request is approved or rejected. */
-async function notifyRequesterOfPlayerRequestDecision(
-  requestedByUserId: string,
-  requestId: string,
-  teamId: string,
-  teamName: string,
-  decision: 'approved' | 'rejected'
-): Promise<void> {
-  const appUrl = process.env.APP_URL || 'http://localhost:4000';
-  const isApproved = decision === 'approved';
-  const type = isApproved ? 'player_change_request_approved' : 'player_change_request_rejected';
-  const title = isApproved
-    ? `Solicitud de cambios de jugador aprobada`
-    : `Solicitud de cambios de jugador rechazada`;
-  const body = isApproved
-    ? `Tu solicitud de cambios en el equipo "${teamName}" fue aprobada por el administrador del torneo.`
-    : `Tu solicitud de cambios en el equipo "${teamName}" fue rechazada por el administrador del torneo.`;
-
-  try {
-    await Notification.query().insert({
-      userId: requestedByUserId,
-      type,
-      title,
-      body,
-      link: `${appUrl}/dashboard?section=teams&teamId=${teamId}`,
-      metadata: { requestId, teamId, teamName, decision },
-    });
-  } catch (err) {
-    console.error('[notifications] Failed to notify requester of player change request decision:', err);
-  }
-}
+const encargadosDe = async (teamId: string) => {
+  const members = await TeamMember.query().where({ teamId, isAdmin: true }).select('userId');
+  return User.query().whereIn('id', members.map((m) => m.userId)).select('id', 'name', 'email').orderBy('email');
+};
 
 const createTeam = async (request: Request, h: ResponseToolkit) => {
   const { userId } = request.auth.credentials as { userId: string };
   const { id: tournamentId } = request.params as { id: string };
-  const payload = request.payload as { name: string; description?: string; ownerEmail: string };
+  const payload = request.payload as { name: string; description?: string; ownerEmail?: string };
 
   await ensureTournamentAdmin(userId, tournamentId);
 
   const tournament = await Tournament.query().findById(tournamentId);
   if (!tournament) throw createNotFound(request, 'errors.tournamentNotFound');
 
-  const ownerEmail = payload.ownerEmail.toLowerCase().trim();
-  const user = await User.query().findById(userId).select('email');
-  const isSelf = user?.email?.toLowerCase() === ownerEmail;
+  const ownerEmail = payload.ownerEmail?.toLowerCase().trim();
+  if (ownerEmail && !(await User.query().findOne({ email: ownerEmail }))) {
+    throw createBadRequest(request, 'errors.accountNotFound');
+  }
 
   const team = await Team.query().insert({
     tournamentId,
     sport: tournament.sport,
     name: payload.name,
     description: payload.description || undefined,
-    ownerEmail: payload.ownerEmail,
   });
+  await TournamentTeam.query().insert({ tournamentId, teamId: team.id });
+  if (ownerEmail) await asignarEncargado(request, team, ownerEmail);
 
-  await TournamentTeam.query().insert({
-    tournamentId,
-    teamId: team.id,
-  });
-
-  let inviteUrl: string | undefined;
-  if (isSelf) {
-    await TeamMember.query().insert({
-      teamId: team.id,
-      userId,
-      isAdmin: true,
-    });
-    const teamAdminRole = await Role.query().findOne({ name: 'team_admin' });
-    if (teamAdminRole) {
-      const hasRole = await UserRole.query().findOne({ userId, roleId: teamAdminRole.id });
-      if (!hasRole) {
-        await UserRole.query().insert({ userId, roleId: teamAdminRole.id });
-      }
-    }
-  } else {
-    const token = crypto.randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
-    await TeamInvitation.query().insert({
-      teamId: team.id,
-      email: ownerEmail,
-      token,
-      status: 'pending',
-      expiresAt: expiresAt.toISOString(),
-    });
-
-    const appUrl = process.env.APP_URL || 'http://localhost:4000';
-    inviteUrl = `${appUrl}/register?invite=${token}`;
-
-    try {
-      await sendTeamInvitation({
-        to: payload.ownerEmail,
-        teamName: team.name,
-        tournamentName: tournament.name,
-        inviteUrl,
-        expiresAt: expiresAt.toISOString(),
-      });
-    } catch (err) {
-      console.error('[email] Failed to send invitation:', err);
-    }
-
-    const invitedUser = await User.query().findOne({ email: ownerEmail });
-    if (invitedUser) {
-      try {
-        await Notification.query().insert({
-          userId: invitedUser.id,
-          type: 'team_invitation',
-          title: `Invitación al equipo "${team.name}"`,
-          body: `Te han invitado a gestionar el equipo ${team.name} en el torneo ${tournament.name}.`,
-          link: `${appUrl}/dashboard?section=teams&teamId=${team.id}`,
-          metadata: { teamId: team.id, tournamentId, teamName: team.name, tournamentName: tournament.name },
-        });
-      } catch (notifErr) {
-        console.error('[notifications] Failed to create team invitation notification:', notifErr);
-      }
-    }
-  }
-
-  const created = await Team.query()
-    .findById(team.id)
-    .withGraphFetched('invitations');
-  return h.response({ ...created, inviteUrl }).code(201);
+  return h.response(await Team.query().findById(team.id)).code(201);
 };
 
 function isTournamentPro(tournament: Tournament): boolean {
-  return !!(tournament.logoUrl || tournament.publicPageColors);
+  return !MOSTRAR_PLANES || !!(tournament.logoUrl || tournament.publicPageColors);
 }
 
 const listAvailableTeams = async (request: Request) => {
@@ -302,7 +219,7 @@ const addExistingTeam = async (request: Request, h: ResponseToolkit) => {
     teamId: payload.teamId,
   });
 
-  const created = await Team.query().findById(payload.teamId).withGraphFetched('invitations');
+  const created = await Team.query().findById(payload.teamId);
   const tournamentAdded = tournament as { categoryType?: string };
   const requiresConfigurationForTeamOwner = tournamentAdded.categoryType === 'ages';
   return h
@@ -310,86 +227,52 @@ const addExistingTeam = async (request: Request, h: ResponseToolkit) => {
     .code(201);
 };
 
-const inviteTeamOwner = async (request: Request, h: ResponseToolkit) => {
+const updateTeam = async (request: Request) => {
   const { userId } = request.auth.credentials as { userId: string };
   const { id: teamId } = request.params as { id: string };
-  const { email } = request.payload as { email: string };
-
-  const team = await Team.query().findById(teamId).withGraphFetched('tournament');
-  if (!team) throw createNotFound(request, 'errors.teamNotFound');
-  await ensureTournamentAdmin(userId, team.tournamentId);
-
-  const existing = await TeamInvitation.query().findOne({
-    teamId,
-    email: email.toLowerCase(),
-    status: 'pending',
-  });
-  if (existing) {
-    throw createBadRequest(request, 'errors.invitationAlreadySent');
-  }
-
-  const token = crypto.randomBytes(32).toString('hex');
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
-  await Team.query().findById(teamId).patch({ ownerEmail: email });
-  await TeamInvitation.query().insert({
-    teamId,
-    email: email.toLowerCase(),
-    token,
-    status: 'pending',
-    expiresAt: expiresAt.toISOString(),
-  });
-
-  const appUrl = process.env.APP_URL || 'http://localhost:4000';
-  const inviteUrl = `${appUrl}/register?invite=${token}`;
-
-  try {
-    await sendTeamInvitation({
-      to: email,
-      teamName: team.name,
-      tournamentName: team.tournament?.name || 'Torneo',
-      inviteUrl,
-      expiresAt: expiresAt.toISOString(),
+  const { name, description, logoUrl } = request.payload as { name?: string; description?: string | null; logoUrl?: null };
+  await ensureTeamAccess(userId, teamId, true);
+  await Team.query()
+    .findById(teamId)
+    .patch({
+      ...(name !== undefined && { name }),
+      ...(description !== undefined && { description: (description || null) as never }),
+      ...(logoUrl === null && { logoUrl: null }),
     });
-  } catch (err) {
-    console.error('[email] Failed to send invitation:', err);
-  }
-
-  const invitedUser = await User.query().findOne({ email: email.toLowerCase() });
-  if (invitedUser) {
-    try {
-      await Notification.query().insert({
-        userId: invitedUser.id,
-        type: 'team_invitation',
-        title: `Invitación al equipo "${team.name}"`,
-        body: `Te han invitado a gestionar el equipo ${team.name} en el torneo ${team.tournament?.name || 'Torneo'}.`,
-        link: `${appUrl}/dashboard?section=teams&teamId=${team.id}`,
-        metadata: { teamId, tournamentId: team.tournamentId, teamName: team.name, tournamentName: team.tournament?.name || 'Torneo' },
-      });
-    } catch (notifErr) {
-      console.error('[notifications] Failed to create team invitation notification:', notifErr);
-    }
-  }
-
-  return h.response({ success: true, message: 'Invitation sent' }).code(200);
+  return Team.query().findById(teamId);
 };
 
-const getInvitationByToken = async (request: Request) => {
-  const { token } = request.params as { token: string };
-  const inv = await TeamInvitation.query()
-    .findOne({ token, status: 'pending' })
-    .withGraphFetched('[team.tournament]');
-  if (!inv) throw createNotFound(request, 'errors.invitationNotFoundOrExpired');
-  if (new Date(inv.expiresAt) < new Date()) {
-    await TeamInvitation.query().findById(inv.id).patch({ status: 'expired' });
-    throw createNotFound(request, 'errors.invitationExpired');
+const uploadTeamLogo = async (request: Request) => {
+  const { userId } = request.auth.credentials as { userId: string };
+  const { id: teamId } = request.params as { id: string };
+  await ensureTeamAccess(userId, teamId, true);
+  const logoUrl = await uploadTournamentImage((request.payload as { fileBase64: string }).fileBase64, 'logo', teamId, 'teams');
+  await Team.query().findById(teamId).patch({ logoUrl });
+  return { logoUrl };
+};
+
+const addManager = async (request: Request, h: ResponseToolkit) => {
+  const { userId } = request.auth.credentials as { userId: string };
+  const { id: teamId } = request.params as { id: string };
+  const team = await Team.query().findById(teamId);
+  if (!team) throw createNotFound(request, 'errors.teamNotFound');
+  await ensureTournamentAdmin(userId, team.tournamentId);
+  await asignarEncargado(request, team, (request.payload as { email: string }).email);
+  return h.response(await encargadosDe(teamId)).code(201);
+};
+
+const removeManager = async (request: Request) => {
+  const { userId } = request.auth.credentials as { userId: string };
+  const { id: teamId, userId: managerId } = request.params as { id: string; userId: string };
+  const team = await Team.query().findById(teamId);
+  if (!team) throw createNotFound(request, 'errors.teamNotFound');
+  await ensureTournamentAdmin(userId, team.tournamentId);
+  await TeamMember.query().where({ teamId, userId: managerId }).delete();
+  const manager = await User.query().findById(managerId).select('email');
+  if (manager && team.ownerEmail?.toLowerCase() === manager.email.toLowerCase()) {
+    await Team.query().findById(teamId).patch({ ownerEmail: null as never });
   }
-  return {
-    token: inv.token,
-    email: inv.email,
-    teamName: inv.team?.name,
-    tournamentName: (inv.team as { tournament?: { name: string } })?.tournament?.name,
-  };
+  return encargadosDe(teamId);
 };
 
 const getMyTeams = async (request: Request) => {
@@ -558,6 +441,7 @@ const getTeam = async (request: Request) => {
     participatingTournaments: tournamentsData,
     tournamentsRequiringConfiguration,
     isTournamentAdmin: userIsTournamentAdmin,
+    managers: await encargadosDe(teamId),
     owner,
   };
 };
@@ -675,53 +559,89 @@ const listTechnicalStaff = async (request: Request) => {
     .orderBy('fullName', 'asc');
 };
 
+type DatosCuerpoTecnico = {
+  fullName?: string;
+  idDocumentNumber?: string;
+  type?: string;
+  coachLicense?: string | null;
+  photoUrl?: string | null;
+};
+
+const limpiarCuerpoTecnico = (p: DatosCuerpoTecnico): PartialModelObject<TeamTechnicalStaff> => ({
+  ...(p.fullName !== undefined && { fullName: p.fullName.trim() }),
+  ...(p.idDocumentNumber !== undefined && { idDocumentNumber: p.idDocumentNumber.trim() }),
+  ...(p.type !== undefined && { type: p.type }),
+  ...(p.coachLicense !== undefined && { coachLicense: p.coachLicense?.trim() || null }),
+  ...(p.photoUrl !== undefined && { photoUrl: p.photoUrl?.trim() || null }),
+});
+
+async function insertarCuerpoTecnico(teamId: string, payload: DatosCuerpoTecnico): Promise<TeamTechnicalStaff> {
+  const ultimo = await TeamTechnicalStaff.query().where({ teamId }).orderBy('sortOrder', 'desc').first();
+  return TeamTechnicalStaff.query().insertAndFetch({
+    ...limpiarCuerpoTecnico(payload),
+    teamId,
+    sortOrder: (ultimo?.sortOrder ?? 0) + 1,
+  });
+}
+
 const addTechnicalStaff = async (request: Request, h: ResponseToolkit) => {
   const { userId } = request.auth.credentials as { userId: string };
   const { id: teamId } = request.params as { id: string };
-  const payload = request.payload as { fullName: string; idDocumentNumber: string; type: string; coachLicense?: string | null; photoUrl?: string | null };
-  await ensureTeamAccess(userId, teamId, true);
-  const maxSort = await TeamTechnicalStaff.query().where({ teamId }).max('sortOrder as max').first();
-  const sortOrder = (((maxSort as unknown as { max?: number } | undefined)?.max as number) ?? 0) + 1;
-  const staff = await TeamTechnicalStaff.query().insert({
-    teamId,
-    fullName: payload.fullName.trim(),
-    idDocumentNumber: payload.idDocumentNumber.trim(),
-    type: payload.type,
-    coachLicense: payload.coachLicense?.trim() || null,
-    photoUrl: payload.photoUrl?.trim() || null,
-    sortOrder,
-  });
-  return h.response(staff).code(201);
+  const payload = request.payload as DatosCuerpoTecnico;
+  const team = await ensureTeamAccess(userId, teamId, true);
+  if (!(await isTournamentAdmin(userId, team.tournamentId))) {
+    return pedirCambio(h, userId, team, { tournamentId: team.tournamentId, subject: 'staff', type: 'add', payload });
+  }
+  return h.response(await insertarCuerpoTecnico(teamId, payload)).code(201);
 };
 
-const updateTechnicalStaff = async (request: Request) => {
+const updateTechnicalStaff = async (request: Request, h: ResponseToolkit) => {
   const { userId } = request.auth.credentials as { userId: string };
   const { id: teamId, staffId } = request.params as { id: string; staffId: string };
-  const payload = request.payload as { fullName?: string; idDocumentNumber?: string; type?: string; coachLicense?: string | null; photoUrl?: string | null };
-  await ensureTeamAccess(userId, teamId, true);
+  const payload = request.payload as DatosCuerpoTecnico;
+  const team = await ensureTeamAccess(userId, teamId, true);
   const staff = await TeamTechnicalStaff.query().findOne({ id: staffId, teamId });
   if (!staff) throw createNotFound(request, 'errors.technicalStaffNotFound');
-  const updateData: Record<string, unknown> = {};
-  if (payload.fullName !== undefined) updateData.fullName = payload.fullName.trim();
-  if (payload.idDocumentNumber !== undefined) updateData.idDocumentNumber = payload.idDocumentNumber.trim();
-  if (payload.type !== undefined) updateData.type = payload.type;
-  if (payload.coachLicense !== undefined) updateData.coachLicense = payload.coachLicense?.trim() || null;
-  if (payload.photoUrl !== undefined) updateData.photoUrl = payload.photoUrl?.trim() || null;
-  if (Object.keys(updateData).length > 0) {
-    await TeamTechnicalStaff.query().findById(staffId).patch(updateData);
+  if (!(await isTournamentAdmin(userId, team.tournamentId))) {
+    return pedirCambio(h, userId, team, { tournamentId: team.tournamentId, subject: 'staff', staffId, type: 'edit', payload });
   }
-  return TeamTechnicalStaff.query().findById(staffId);
+  const cambios = limpiarCuerpoTecnico(payload);
+  if (Object.keys(cambios).length > 0) await TeamTechnicalStaff.query().findById(staffId).patch(cambios);
+  return h.response(await TeamTechnicalStaff.query().findById(staffId));
 };
 
 const removeTechnicalStaff = async (request: Request, h: ResponseToolkit) => {
   const { userId } = request.auth.credentials as { userId: string };
   const { id: teamId, staffId } = request.params as { id: string; staffId: string };
-  await ensureTeamAccess(userId, teamId, true);
+  const team = await ensureTeamAccess(userId, teamId, true);
   const staff = await TeamTechnicalStaff.query().findOne({ id: staffId, teamId });
   if (!staff) throw createNotFound(request, 'errors.technicalStaffNotFound');
+  if (!(await isTournamentAdmin(userId, team.tournamentId))) {
+    return pedirCambio(h, userId, team, {
+      tournamentId: team.tournamentId,
+      subject: 'staff',
+      staffId,
+      type: 'delete',
+      // El nombre se guarda para que la solicitud se entienda aunque la persona ya no exista.
+      payload: { fullName: staff.fullName },
+    });
+  }
   await TeamTechnicalStaff.query().findById(staffId).delete();
   return h.response({ success: true }).code(200);
 };
+
+/** Aplica una solicitud aprobada sobre el cuerpo técnico. */
+async function aplicarCambioCuerpoTecnico(request: Request, req: PlayerChangeRequest): Promise<void> {
+  const payload = req.payload as DatosCuerpoTecnico;
+  if (req.type === 'add') {
+    await insertarCuerpoTecnico(req.teamId, payload);
+    return;
+  }
+  const staff = req.staffId && (await TeamTechnicalStaff.query().findOne({ id: req.staffId, teamId: req.teamId }));
+  if (!staff) throw createBadRequest(request, 'errors.staffRequestTargetMissing');
+  if (req.type === 'delete') await TeamTechnicalStaff.query().findById(staff.id).delete();
+  else await TeamTechnicalStaff.query().findById(staff.id).patch(limpiarCuerpoTecnico(payload));
+}
 
 // --- Uniforms ---
 const listUniforms = async (request: Request) => {
@@ -825,11 +745,7 @@ const addPlayer = async (request: Request, h: ResponseToolkit) => {
   );
 
   const userIsTournamentAdmin = await isTournamentAdmin(userId, team.tournamentId);
-  const today = new Date().toISOString().slice(0, 10);
-  const startDateStr = tournament?.startDate ? String(tournament.startDate).slice(0, 10) : null;
-  const isBeforeTournamentStart = !!startDateStr && today < startDateStr;
-
-  if (userIsTournamentAdmin || isBeforeTournamentStart) {
+  if (userIsTournamentAdmin) {
     const maxSort = await Player.query().where({ teamId }).max('sortOrder as max').first();
     const sortOrder = (((maxSort as unknown as { max?: number } | undefined)?.max as number) ?? 0) + 1;
     const insertData: PartialModelObject<Player> = {
@@ -866,9 +782,8 @@ const addPlayer = async (request: Request, h: ResponseToolkit) => {
     return h.response(await Player.query().findById(player.id).withGraphFetched('documents')).code(201);
   }
 
-  const req = await PlayerChangeRequest.query().insert({
+  return pedirCambio(h, userId, team, {
     tournamentId: team.tournamentId,
-    teamId,
     playerId: null,
     type: 'add',
     payload: {
@@ -882,32 +797,13 @@ const addPlayer = async (request: Request, h: ResponseToolkit) => {
       idDocumentNumber: payload.idDocumentNumber,
       guardianName: payload.guardianName,
       guardianRelation: payload.guardianRelation,
+      guardianIdNumber: payload.guardianIdNumber,
       guardianPhone: payload.guardianPhone,
       guardianEmail: payload.guardianEmail,
       photoUrl: payload.photoUrl,
       documents: payload.documents,
     },
-    requestedByUserId: userId,
-    status: 'pending',
   });
-
-  const requester = await User.query().findById(userId).select('name');
-  await notifyTournamentAdminsOfPlayerRequest(
-    team.tournamentId,
-    teamId,
-    req.id,
-    'add',
-    team.name,
-    (requester as { name?: string })?.name ?? undefined
-  );
-
-  return h
-    .response({
-      id: req.id,
-      status: 'pending',
-      message: 'Request sent to tournament administrator for approval',
-    })
-    .code(202);
 };
 
 const updatePlayer = async (request: Request, h: ResponseToolkit) => {
@@ -979,9 +875,8 @@ const updatePlayer = async (request: Request, h: ResponseToolkit) => {
     return Player.query().findById(playerId).withGraphFetched('documents');
   }
 
-  const req = await PlayerChangeRequest.query().insert({
+  return pedirCambio(h, userId, team, {
     tournamentId: team.tournamentId,
-    teamId,
     playerId,
     type: 'edit',
     payload: {
@@ -1001,25 +896,7 @@ const updatePlayer = async (request: Request, h: ResponseToolkit) => {
       photoUrl: payload.photoUrl,
       documents: payload.documents,
     },
-    requestedByUserId: userId,
-    status: 'pending',
   });
-
-  const requester = await User.query().findById(userId).select('name');
-  await notifyTournamentAdminsOfPlayerRequest(
-    team.tournamentId,
-    teamId,
-    req.id,
-    'edit',
-    team.name,
-    (requester as { name?: string })?.name ?? undefined
-  );
-
-  return h.response({
-    id: req.id,
-    status: 'pending',
-    message: 'Request sent to tournament administrator for approval',
-  }).code(202);
 };
 
 const removePlayer = async (request: Request, h: ResponseToolkit) => {
@@ -1037,34 +914,23 @@ const removePlayer = async (request: Request, h: ResponseToolkit) => {
     return h.response({ success: true }).code(200);
   }
 
-  const req = await PlayerChangeRequest.query().insert({
+  return pedirCambio(h, userId, team, {
     tournamentId: team.tournamentId,
-    teamId,
     playerId,
     type: 'delete',
     payload: {},
-    requestedByUserId: userId,
-    status: 'pending',
   });
-
-  const requester = await User.query().findById(userId).select('name');
-  await notifyTournamentAdminsOfPlayerRequest(
-    team.tournamentId,
-    teamId,
-    req.id,
-    'delete',
-    team.name,
-    (requester as { name?: string })?.name ?? undefined
-  );
-
-  return h.response({
-    id: req.id,
-    status: 'pending',
-    message: 'Request sent to tournament administrator for approval',
-  }).code(202);
 };
 
-const setPlayerCategory = async (request: Request) => {
+async function guardarCategoria(team: Team, playerId: string, tournamentId: string, tournamentAgeCategoryId: string): Promise<void> {
+  await PlayerTournamentCategory.query()
+    .insert({ playerId, tournamentId, tournamentAgeCategoryId })
+    .onConflict(['playerId', 'tournamentId'])
+    .merge(['tournamentAgeCategoryId']);
+  if (team.tournamentId === tournamentId) await Player.query().findById(playerId).patch({ tournamentAgeCategoryId });
+}
+
+const setPlayerCategory = async (request: Request, h: ResponseToolkit) => {
   const { userId } = request.auth.credentials as { userId: string };
   const { id: teamId, playerId } = request.params as { id: string; playerId: string };
   const payload = request.payload as { tournamentId: string; tournamentAgeCategoryId: string };
@@ -1082,31 +948,21 @@ const setPlayerCategory = async (request: Request) => {
     .findOne({ id: payload.tournamentAgeCategoryId, tournamentId: payload.tournamentId });
   if (!category) throw createBadRequest(request, 'errors.categoryNotInTournament');
 
-  const existing = await PlayerTournamentCategory.query().findOne({
-    playerId,
-    tournamentId: payload.tournamentId,
-  });
-  if (existing) {
-    await PlayerTournamentCategory.query().findById(existing.id).patch({
-      tournamentAgeCategoryId: payload.tournamentAgeCategoryId,
-    });
-  } else {
-    await PlayerTournamentCategory.query().insert({
-      playerId,
+  if (!(await isTournamentAdmin(userId, payload.tournamentId))) {
+    return pedirCambio(h, userId, team, {
       tournamentId: payload.tournamentId,
-      tournamentAgeCategoryId: payload.tournamentAgeCategoryId,
+      playerId,
+      type: 'edit',
+      payload: { categoryTournamentId: payload.tournamentId, tournamentAgeCategoryId: payload.tournamentAgeCategoryId },
     });
   }
+  await guardarCategoria(team, playerId, payload.tournamentId, payload.tournamentAgeCategoryId);
 
-  if (team.tournamentId === payload.tournamentId) {
-    await Player.query().findById(playerId).patch({
-      tournamentAgeCategoryId: payload.tournamentAgeCategoryId,
-    });
-  }
-
-  return PlayerTournamentCategory.query()
-    .findOne({ playerId, tournamentId: payload.tournamentId })
-    .withGraphFetched('tournamentAgeCategory');
+  return h.response(
+    await PlayerTournamentCategory.query()
+      .findOne({ playerId, tournamentId: payload.tournamentId })
+      .withGraphFetched('tournamentAgeCategory')
+  );
 };
 
 const reorderPlayers = async (request: Request) => {
@@ -1136,7 +992,7 @@ const listPlayerChangeRequests = async (request: Request) => {
   const status = (request.query as { status?: string }).status;
   let q = PlayerChangeRequest.query()
     .where({ tournamentId })
-    .withGraphFetched('[team, player, requestedByUser]')
+    .withGraphFetched('[team, player, staff, requestedByUser]')
     .orderBy('createdAt', 'desc');
   if (status === 'pending' || status === 'approved' || status === 'rejected') {
     q = q.where('status', status);
@@ -1167,7 +1023,7 @@ const getPlayerChangeRequest = async (request: Request) => {
   const { id: requestId } = request.params as { id: string };
   const req = await PlayerChangeRequest.query()
     .findById(requestId)
-    .withGraphFetched('[team, player, requestedByUser, tournament]');
+    .withGraphFetched('[team, player, staff, requestedByUser, tournament]');
   if (!req) throw createNotFound(request, 'errors.playerChangeRequestNotFound');
   await ensureTournamentAdmin(userId, req.tournamentId);
   let team = req.team as (Team & { ownerEmail?: string }) | undefined;
@@ -1210,7 +1066,12 @@ const approvePlayerChangeRequest = async (request: Request, h: ResponseToolkit) 
   await ensureTournamentAdmin(userId, req.tournamentId);
 
   const now = new Date().toISOString();
-  if (req.type === 'add') {
+  const categoryTournamentId = req.payload.categoryTournamentId as string | undefined;
+  if (req.subject === 'staff') {
+    await aplicarCambioCuerpoTecnico(request, req);
+  } else if (categoryTournamentId && req.playerId && req.payload.tournamentAgeCategoryId) {
+    await guardarCategoria(req.team as Team, req.playerId, categoryTournamentId, req.payload.tournamentAgeCategoryId);
+  } else if (req.type === 'add') {
     const addPayload = req.payload as {
       name?: string;
       firstName?: string;
@@ -1329,16 +1190,10 @@ const approvePlayerChangeRequest = async (request: Request, h: ResponseToolkit) 
     updatedAt: now,
   });
 
-  await notifyRequesterOfPlayerRequestDecision(
-    req.requestedByUserId,
-    requestId,
-    req.teamId,
-    req.team?.name ?? 'Equipo',
-    'approved'
-  );
+  await avisarDecision(req, 'approved');
 
   return h.response(
-    await PlayerChangeRequest.query().findById(requestId).withGraphFetched('[team, player, requestedByUser]')
+    await PlayerChangeRequest.query().findById(requestId).withGraphFetched('[player, staff]')
   ).code(200);
 };
 
@@ -1441,16 +1296,10 @@ const rejectPlayerChangeRequest = async (request: Request, h: ResponseToolkit) =
     updatedAt: now,
   });
 
-  await notifyRequesterOfPlayerRequestDecision(
-    req.requestedByUserId,
-    requestId,
-    req.teamId,
-    req.team?.name ?? 'Equipo',
-    'rejected'
-  );
+  await avisarDecision(req, 'rejected');
 
   return h.response(
-    await PlayerChangeRequest.query().findById(requestId).withGraphFetched('[team, player, requestedByUser]')
+    await PlayerChangeRequest.query().findById(requestId).withGraphFetched('[player, staff]')
   ).code(200);
 };
 
@@ -1463,7 +1312,7 @@ const listTeamPlayerChangeRequests = async (request: Request) => {
   const status = (request.query as { status?: string }).status;
   let q = PlayerChangeRequest.query()
     .where({ teamId })
-    .select('id', 'teamId', 'playerId', 'type', 'status', 'createdAt')
+    .select('id', 'teamId', 'subject', 'playerId', 'staffId', 'type', 'status', 'createdAt', 'payload')
     .orderBy('createdAt', 'desc');
   if (status === 'pending' || status === 'approved' || status === 'rejected') {
     q = q.where('status', status);
@@ -1486,16 +1335,7 @@ const resendPlayerChangeRequestNotification = async (request: Request, h: Respon
     if (!member?.isAdmin) throw createForbidden(request, 'errors.onlyRequesterOrTeamAdminResend');
   }
 
-  const team = req.team as { name: string };
-  const requester = await User.query().findById(req.requestedByUserId).select('name');
-  await notifyTournamentAdminsOfPlayerRequest(
-    req.tournamentId,
-    req.teamId,
-    req.id,
-    req.type,
-    team?.name ?? '',
-    (requester as { name?: string })?.name ?? undefined
-  );
+  await avisarSolicitud(req, req.team?.name ?? '');
 
   return h.response({ success: true, message: 'Notification sent to tournament administrator(s)' }).code(200);
 };
@@ -1510,7 +1350,7 @@ export const teamRoutes: Plugin<void> = {
         options: {
           auth: { mode: 'required' },
           tags: ['api', 'teams'],
-          description: 'Create team and invite owner',
+          description: 'Create team; ownerEmail assigns an existing account as its manager',
           validate: {
             params: uuidParam,
             payload: teamCreatePayload,
@@ -1524,7 +1364,7 @@ export const teamRoutes: Plugin<void> = {
         options: {
           auth: { mode: 'required' },
           tags: ['api', 'teams'],
-          description: 'List teams from other tournaments that can be added (PRO only)',
+          description: 'List teams from other tournaments that can be added',
           validate: { params: uuidParam },
         },
         handler: listAvailableTeams,
@@ -1535,7 +1375,7 @@ export const teamRoutes: Plugin<void> = {
         options: {
           auth: { mode: 'required' },
           tags: ['api', 'teams'],
-          description: 'Add existing team from another tournament (PRO only)',
+          description: 'Add existing team from another tournament',
           validate: {
             params: uuidParam,
             payload: teamAddExistingPayload,
@@ -1544,31 +1384,49 @@ export const teamRoutes: Plugin<void> = {
         handler: addExistingTeam,
       },
       {
-        method: 'POST',
-        path: '/teams/{id}/invite',
+        method: 'PATCH',
+        path: '/teams/{id}',
         options: {
           auth: { mode: 'required' },
           tags: ['api', 'teams'],
-          description: 'Send invitation to team owner',
-          validate: {
-            params: uuidParam,
-            payload: teamInvitePayload,
-          },
+          description: 'Update team name or description, or remove its logo (team admin or tournament admin)',
+          validate: { params: uuidParam, payload: teamUpdatePayload },
         },
-        handler: inviteTeamOwner,
+        handler: updateTeam,
       },
       {
-        method: 'GET',
-        path: '/invitations/{token}',
+        method: 'POST',
+        path: '/teams/{id}/logo',
         options: {
-          auth: false,
+          auth: { mode: 'required' },
           tags: ['api', 'teams'],
-          description: 'Get invitation info by token',
-          validate: {
-            params: inviteTokenParam,
-          },
+          description: 'Upload the team logo (team admin or tournament admin)',
+          validate: { params: uuidParam, payload: imageUploadPayload },
+          payload: { maxBytes: 5 * 1024 * 1024 },
         },
-        handler: getInvitationByToken,
+        handler: uploadTeamLogo,
+      },
+      {
+        method: 'POST',
+        path: '/teams/{id}/managers',
+        options: {
+          auth: { mode: 'required' },
+          tags: ['api', 'teams'],
+          description: 'Give an existing account the management of a team (tournament admin)',
+          validate: { params: uuidParam, payload: accountEmailPayload },
+        },
+        handler: addManager,
+      },
+      {
+        method: 'DELETE',
+        path: '/teams/{id}/managers/{userId}',
+        options: {
+          auth: { mode: 'required' },
+          tags: ['api', 'teams'],
+          description: 'Remove a team manager (tournament admin)',
+          validate: { params: Joi.object({ id: Joi.string().uuid().required(), userId: Joi.string().uuid().required() }) },
+        },
+        handler: removeManager,
       },
       {
         method: 'GET',

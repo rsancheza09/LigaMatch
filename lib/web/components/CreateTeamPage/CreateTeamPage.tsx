@@ -116,7 +116,7 @@ export const CreateTeamPage = (props: CreateTeamPageProps = {}) => {
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!selectedTournament || !name.trim() || !ownerEmail.trim()) return;
+      if (!selectedTournament || !name.trim()) return;
       setError('');
       setSuccessMessage('');
       setSubmitting(true);
@@ -124,18 +124,10 @@ export const CreateTeamPage = (props: CreateTeamPageProps = {}) => {
         const result = await createTeam(selectedTournament.id, {
           name: name.trim(),
           description: description.trim() || undefined,
-          ownerEmail: ownerEmail.trim(),
+          ownerEmail: ownerEmail.trim() || undefined,
         });
         setCreatedTeamId(result.id);
         setSuccessMessage(t('team.createPage.success'));
-        if (result.inviteUrl) {
-          try {
-            await navigator.clipboard.writeText(result.inviteUrl);
-            setSuccessMessage((prev) => `${prev} ${t('team.createPage.inviteCopied')}`);
-          } catch {
-            /* ignore */
-          }
-        }
       } catch (err) {
         setError(err instanceof Error ? err.message : t('team.createPage.error'));
       } finally {
@@ -182,7 +174,7 @@ export const CreateTeamPage = (props: CreateTeamPageProps = {}) => {
                 {t('team.createPage.description')}
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-                {t('team.createPage.onlyByInvite')} {t('team.createPage.firstTeamAligned')}
+                {t('team.createPage.firstTeamAligned')}
               </Typography>
 
               {loadingTournaments ? (
@@ -208,9 +200,6 @@ export const CreateTeamPage = (props: CreateTeamPageProps = {}) => {
                     </>
                   ) : (
                     <>
-                      <Typography color="text.secondary" sx={{ mb: 2 }}>
-                        {t('team.createPage.invitedUserHelp')}
-                      </Typography>
                       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                         {t(puedeCrearTorneos ? 'team.createPage.noTournaments' : 'dashboard.emptyTournaments')}
                       </Typography>
@@ -312,7 +301,7 @@ export const CreateTeamPage = (props: CreateTeamPageProps = {}) => {
                         value={ownerEmail}
                         onChange={(e) => setOwnerEmail(e.target.value)}
                         fullWidth
-                        required
+                        helperText={t('team.add.ownerEmailHelp')}
                       />
 
                       {error && (
@@ -330,7 +319,7 @@ export const CreateTeamPage = (props: CreateTeamPageProps = {}) => {
                         <Button
                           type="submit"
                           variant="contained"
-                          disabled={submitting || !name.trim() || !ownerEmail.trim()}
+                          disabled={submitting || !name.trim()}
                           sx={{ bgcolor: 'secondary.main', '&:hover': { bgcolor: 'secondary.dark' } }}
                         >
                           {submitting ? t('team.add.submitting') : t('team.add.submit')}

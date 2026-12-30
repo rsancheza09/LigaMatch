@@ -5,7 +5,7 @@ describe('errores de validación', () => {
     const server = await crearServidor();
     const response = await server.inject({
       method: 'POST',
-      url: '/auth/register',
+      url: '/auth/login',
       payload: { password: 'Secreta123!' },
     });
 

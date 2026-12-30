@@ -1,25 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type APIRequestContext } from "@playwright/test";
-import { Client } from "pg";
-
-/** Registra una cuenta nueva y, si se pide, le da el rol de super admin en la base local. */
-const crearCuenta = async (request: APIRequestContext, superAdmin: boolean) => {
-  const email = `e2e-${randomUUID()}@prueba.local`;
-  const password = `Aa1!${randomUUID()}`;
-  expect((await request.post("/api/auth/register", { data: { email, password } })).status()).toBe(201);
-  if (superAdmin) {
-    const db = new Client({ connectionString: "postgres://postgres@localhost:5545/ligamatch" });
-    await db.connect();
-    await db.query(
-      "insert into user_roles (user_id, role_id) select u.id, r.id from users u cross join roles r where u.email = $1 and r.name = 'system_admin'",
-      [email],
-    );
-    await db.end();
-  }
-  const { token, user } = await (await request.post("/api/auth/login", { data: { email, password } })).json();
-  expect(user.isSuperAdmin).toBe(superAdmin);
-  return { email, password, headers: { authorization: `Bearer ${token}` } };
-};
+import { expect, test } from "@playwright/test";
+import { crearCuenta } from "./ayudas";
 
 test("solo el super admin puede crear torneos, y no de fútbol sala", async ({ request }) => {
   const crear = async (headers: Record<string, string>, sport: string) =>
@@ -48,7 +29,9 @@ for (const superAdmin of [false, true]) {
     await page.getByLabel(/^(Contraseña|Password)/i).fill(password);
     await page.locator("form").getByRole("button", { name: /^(Iniciar sesión|Sign in)$/i }).click();
     await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByRole("button", { name: "Crear equipo" }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Mi perfil" })).toBeVisible();
+    // Los equipos los crea el administrador del torneo.
+    await expect(page.getByRole("button", { name: "Crear equipo" })).toHaveCount(superAdmin ? 1 : 0);
     await expect(page.getByText("Fútbol sala", { exact: true })).toHaveCount(0);
     const crear = page.getByRole("button", { name: "Crear torneo", exact: true });
     if (!superAdmin) return expect(crear).toHaveCount(0);
@@ -57,6 +40,8 @@ for (const superAdmin of [false, true]) {
     const nombre = `Copa ${randomUUID()}`;
     await page.getByLabel(/Nombre del torneo/i).fill(nombre);
     await page.locator("form button[type=submit]").click();
+    // Al terminar de crear, el panel vuelve solo a Inicio.
+    await expect(page.getByRole("heading", { name: /^Bienvenido/ })).toBeVisible();
     await page.getByRole("button", { name: "Torneos que administro", exact: true }).first().click();
     await expect(page.getByText(nombre).first()).toBeVisible();
   });

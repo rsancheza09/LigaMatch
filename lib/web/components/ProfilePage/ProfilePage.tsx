@@ -22,6 +22,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from '@shared/navegacion';
 
 import { AppBar } from '@components/AppBar';
+import { ChangePasswordForm } from './ChangePasswordForm';
+import { MOSTRAR_PLANES } from '@shared/constants/funciones';
 import { me, updateProfile } from '@shared/api/auth';
 import { getMyTeams } from '@shared/api/teams';
 import type { Team } from '@shared/api/teams';
@@ -177,7 +179,7 @@ export const ProfilePage = (props: ProfilePageProps = {}) => {
                   placeholder={t('auth.profile.namePlaceholder')}
                   fullWidth
                 />
-                {profile?.plan && (
+                {MOSTRAR_PLANES && profile?.plan && (
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Typography variant="body2" color="text.secondary">
                       {t('auth.profile.plan')}:
@@ -277,20 +279,15 @@ export const ProfilePage = (props: ProfilePageProps = {}) => {
                 </Box>
               )}
 
-              <Box sx={{ mt: 4, pt: 3, borderTop: 1, borderColor: 'divider' }}>
+              {!profile?.viewingAs && <Box sx={{ mt: 4, pt: 3, borderTop: 1, borderColor: 'divider' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
                   <LockIcon fontSize="small" color="action" />
                   <Typography variant="subtitle2" color="text.secondary">
                     {t('auth.profile.changePassword')}
                   </Typography>
                 </Box>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                  {t('auth.profile.changePasswordDesc')}
-                </Typography>
-                <Button component={Link} to="/forgot-password" size="small" variant="text">
-                  {t('auth.forgotPassword.title')}
-                </Button>
-              </Box>
+                <ChangePasswordForm />
+              </Box>}
             </Paper>
           </Container>
         </Box>

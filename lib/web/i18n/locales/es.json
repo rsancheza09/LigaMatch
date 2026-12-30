@@ -40,7 +40,13 @@
         "price": "0",
         "priceUnit": "/mes",
         "perTournament": "Por torneo",
-        "features": ["2 torneos activos", "8 equipos por torneo", "Calendario automático", "Tabla de posiciones", "Resultados manuales"],
+        "features": [
+          "2 torneos activos",
+          "8 equipos por torneo",
+          "Calendario automático",
+          "Tabla de posiciones",
+          "Resultados manuales"
+        ],
         "cta": "Empezar gratis"
       },
       "pro": {
@@ -48,7 +54,13 @@
         "price": "4.99",
         "priceUnit": "/mes",
         "perTournament": "Por torneo",
-        "features": ["Hasta 32 equipos por torneo", "Inscripción y pagos online", "Estadísticas avanzadas", "Sin marca LigaMatch", "Soporte por email"],
+        "features": [
+          "Hasta 32 equipos por torneo",
+          "Inscripción y pagos online",
+          "Estadísticas avanzadas",
+          "Sin marca LigaMatch",
+          "Soporte por email"
+        ],
         "cta": "Elegir Pro",
         "popular": "Popular"
       },
@@ -57,7 +69,13 @@
         "price": "19.99",
         "priceUnit": "/mes",
         "allTournaments": "Todos tus torneos",
-        "features": ["Torneos ilimitados", "Hasta 64 equipos por torneo", "API e integraciones", "Reportes y analytics", "Soporte prioritario"],
+        "features": [
+          "Torneos ilimitados",
+          "Hasta 64 equipos por torneo",
+          "API e integraciones",
+          "Reportes y analytics",
+          "Soporte prioritario"
+        ],
         "cta": "Elegir Full Pro"
       },
       "crcEquivalent": "₡ {{amount}}/mes",
@@ -120,7 +138,7 @@
     "noTeamsInTournament": "Sin equipos inscritos.",
     "noTeamsMatchFilters": "Ningún equipo o torneo coincide con la búsqueda o los filtros.",
     "manageTournament": "Administrar torneo",
-    "emptyTeams": "No tienes equipos. Si un administrador te invitó, revisa tu correo.",
+    "emptyTeams": "Aún no tienes equipos a tu cargo.",
     "emptyTournaments": "No administras torneos.",
     "selectTeam": "Selecciona un equipo",
     "backToTeamList": "Ver lista de equipos",
@@ -427,10 +445,7 @@
   },
   "auth": {
     "register": {
-      "title": "Registro de usuario",
       "back": "Volver",
-      "description": "Crea una cuenta para continuar con la creación de tu torneo.",
-      "email": "Correo electrónico",
       "password": "Contraseña",
       "confirmPassword": "Confirmar contraseña",
       "passwordMismatch": "Las contraseñas no coinciden",
@@ -441,19 +456,12 @@
       "passwordNumber": "Al menos un número",
       "passwordSpecial": "Al menos un carácter especial (!@#$%^&*...)",
       "showPassword": "Mostrar contraseña",
-      "hidePassword": "Ocultar contraseña",
-      "recaptchaRequired": "Debes completar la verificación reCAPTCHA",
-      "submit": "Registrarse",
-      "name": "Nombre (opcional)",
-      "submitting": "Registrando...",
-      "error": "Error al registrarse. Intenta de nuevo.",
-      "haveAccount": "¿Ya tienes cuenta?",
-      "loginLink": "Iniciar sesión"
+      "hidePassword": "Ocultar contraseña"
     },
     "login": {
       "title": "Iniciar sesión",
       "back": "Volver",
-      "description": "Inicia sesión para crear y gestionar torneos.",
+      "description": "Entra con la cuenta que te dieron.",
       "email": "Correo electrónico",
       "password": "Contraseña",
       "showPassword": "Mostrar contraseña",
@@ -462,8 +470,7 @@
       "submitting": "Iniciando sesión...",
       "error": "Correo o contraseña incorrectos.",
       "errorRequired": "El correo y la contraseña son obligatorios.",
-      "noAccount": "¿No tienes cuenta?",
-      "registerLink": "Regístrate",
+      "noAccount": "¿No tienes cuenta? Pídesela al administrador del torneo.",
       "forgotPasswordLink": "¿Olvidaste tu contraseña?"
     },
     "forgotPassword": {
@@ -507,36 +514,34 @@
       "success": "Perfil actualizado.",
       "error": "Error al guardar. Intenta de nuevo.",
       "changePassword": "Cambiar contraseña",
-      "changePasswordDesc": "Usa \"¿Olvidaste tu contraseña?\" en la pantalla de inicio de sesión para restablecer tu contraseña por correo.",
       "participatingTournaments": "Torneos en los que participo",
       "participatingTournamentsDesc": "Torneos en los que tienes al menos un equipo inscrito.",
       "participatingEmpty": "No participas en ningún torneo todavía.",
       "teamLabel": "Equipo",
-      "viewTournament": "Ver torneo"
+      "viewTournament": "Ver torneo",
+      "currentPassword": "Contraseña actual",
+      "passwordChanged": "Contraseña actualizada."
     },
     "logout": "Cerrar sesión"
   },
   "team": {
-    "invite": {
-      "registerDescription": "Has sido invitado a gestionar el equipo {{team}} en {{tournament}}. Crea tu cuenta para acceder.",
-      "emailLocked": "El correo está fijado por la invitación"
-    },
     "add": {
       "title": "Agregar equipo",
       "name": "Nombre del equipo",
       "description": "Descripción",
-      "ownerEmail": "Correo del dueño (se enviará invitación)",
-      "submit": "Crear e invitar",
+      "ownerEmail": "Correo del encargado (opcional)",
+      "submit": "Crear equipo",
       "submitting": "Creando...",
       "error": "Error al crear el equipo.",
-      "success": "Equipo creado. Invitación enviada al dueño.",
+      "success": "Equipo creado.",
       "createNew": "Crear nuevo equipo",
       "addExisting": "Agregar equipo existente",
       "selectExisting": "Seleccionar equipo de otro torneo",
       "noAvailableTeams": "No hay equipos disponibles de otros torneos con el mismo deporte.",
       "loadingAvailable": "Cargando equipos disponibles...",
       "addExistingSubmitting": "Agregando...",
-      "addExistingSubmit": "Agregar equipo"
+      "addExistingSubmit": "Agregar equipo",
+      "ownerEmailHelp": "Debe ser una cuenta que ya existe. También puedes asignarlo después."
     },
     "createPage": {
       "title": "Crear equipo",
@@ -555,13 +560,10 @@
       "noTournaments": "No administras ningún torneo. Crea uno primero.",
       "goCreateTournament": "Crear torneo",
       "openCreatePage": "Crear equipo (página completa)",
-      "onlyTournamentAdminCanCreate": "Solo los administradores de torneo pueden inscribir nuevos equipos. Si un administrador te invitó por correo, el equipo ya fue creado con tu correo.",
+      "onlyTournamentAdminCanCreate": "Solo los administradores del torneo pueden crear equipos.",
       "manageYourTeams": "Gestionar mis equipos",
-      "invitedUserHelp": "Si un administrador de torneo te invitó por correo electrónico, revisa tu bandeja (y spam) y usa el enlace de invitación para registrarte o aceptar. El correo debe ser el que usas como dueño del equipo.",
-      "onlyByInvite": "Los equipos solo pueden ser creados por un administrador del torneo. Si te invitaron, usa el enlace del correo para registrarte.",
       "firstTeamAligned": "El primer equipo debe cumplir con los requisitos del torneo seleccionado (deporte, categorías por edad si aplica).",
-      "success": "Equipo creado. Invitación enviada al dueño.",
-      "inviteCopied": "Enlace de invitación copiado.",
+      "success": "Equipo creado.",
       "error": "Error al crear el equipo. Intenta de nuevo."
     },
     "detail": {
@@ -729,9 +731,9 @@
     "editDisabledPending": "No puedes editar mientras haya cambios pendientes de aprobación."
   },
   "playerChangeRequests": {
-    "title": "Solicitudes de cambios de jugadores",
+    "title": "Solicitudes de los equipos",
     "empty": "No hay solicitudes pendientes.",
-    "help": "Los datos del jugador no se modifican hasta que apruebes o rechaces la solicitud. Aquí ves los cambios que solicita el dueño del equipo (actual → solicitado) para que puedas decidir.",
+    "help": "Los cambios de jugadores y cuerpo técnico se aplican cuando los apruebas.",
     "requestDate": "Fecha de solicitud",
     "approve": "Aprobar",
     "reject": "Rechazar",
@@ -796,5 +798,154 @@
     "sentToCount": "Enviado a {{count}} destinatarios",
     "deleteBroadcast": "Eliminar mensaje a equipos",
     "deleteBroadcastConfirm": "¿Eliminar este mensaje enviado a equipos? Se quitará del historial; los destinatarios ya lo recibieron."
+  },
+  "gestion": {
+    "error": "No se pudo guardar. Intenta de nuevo.",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "public": "Público",
+    "private": "Privado",
+    "tournamentPublic": "Torneo público",
+    "tournamentPrivate": "Torneo privado",
+    "tournamentPublicHelp": "Cualquiera puede ver la página del torneo.",
+    "tournamentPrivateHelp": "Solo lo ven sus administradores, los encargados de sus equipos y arbitraje.",
+    "logoAndVisibility": "Logo y visibilidad",
+    "logoFailed": "El torneo se creó, pero no se pudo subir el logo. Puedes subirlo desde el torneo.",
+    "logo": "Logo del torneo",
+    "changeLogo": "Cambiar logo",
+    "uploadLogo": "Subir logo",
+    "removeLogo": "Quitar logo",
+    "editTeam": "Editar equipo"
+  },
+  "viewAs": {
+    "title": "Ver como",
+    "help": "Usa LigaMatch como la ve cada perfil, sin otra contraseña. Dura una hora como máximo y puedes volver cuando quieras.",
+    "empty": "No hay cuentas activas con este perfil. Crea una en Usuarios.",
+    "banner": "Estás viendo como {{name}}",
+    "realChanges": "Los cambios que hagas se guardan de verdad.",
+    "back": "Volver a Super Admin",
+    "demoTitle": "Datos de prueba",
+    "demoMissing": "Crea un torneo privado con equipos, jugadores, partidos y solicitudes inventados, y una cuenta para cada perfil. No toca tus torneos.",
+    "demoReady": "Entra al torneo de prueba con el perfil que quieras:",
+    "demoCreate": "Crear datos de prueba",
+    "demoReset": "Dejar como nuevos",
+    "demoDelete": "Borrar datos de prueba",
+    "demoResetConfirm": "Se pierden los cambios hechos en el torneo de prueba y se crea de nuevo.",
+    "demoDeleteConfirm": "Se borran el torneo de prueba y sus tres cuentas.",
+    "others": "Otras cuentas"
+  },
+  "sanctions": {
+    "title": "Sanciones a equipos",
+    "help": "Las públicas las ve cualquiera que haya iniciado sesión y pueda ver el torneo. Las privadas solo las ven los administradores y el encargado del equipo sancionado. Sin sesión no se muestra ninguna.",
+    "add": "Agregar sanción",
+    "edit": "Editar sanción",
+    "delete": "Eliminar sanción",
+    "deleteConfirm": "¿Eliminar la sanción de {{team}}?",
+    "empty": "No hay sanciones.",
+    "date": "Fecha",
+    "team": "Equipo",
+    "reason": "Motivo",
+    "amount": "Multa",
+    "amountOptional": "Multa en colones (opcional)",
+    "visibility": "Visibilidad",
+    "public": "Pública",
+    "private": "Privada",
+    "publicHelp": "La verá quien haya iniciado sesión y pueda ver el torneo.",
+    "privateHelp": "Solo la verán los administradores y el encargado del equipo."
+  },
+  "staff": {
+    "title": "Administradores y arbitraje",
+    "help": "Para agregar a alguien, usa el correo de una cuenta que ya creó el Super Admin.",
+    "admins": "Administradores",
+    "noAdmins": "Este torneo aún no tiene administradores.",
+    "referees": "Arbitraje",
+    "noReferees": "Aún no hay árbitros asignados.",
+    "managers": "Encargados del equipo",
+    "noManagers": "Este equipo aún no tiene encargado.",
+    "email": "Correo de la cuenta",
+    "add": "Agregar",
+    "request": {
+      "add": "Agregar al cuerpo técnico",
+      "edit": "Editar cuerpo técnico",
+      "delete": "Quitar del cuerpo técnico"
+    }
+  },
+  "schedule": {
+    "adminTitle": "Programación por jornada",
+    "adminHelp": "El encargado del equipo local pone fecha y hora hasta el límite de cada jornada. Los cambios a un partido ya programado esperan tu aprobación.",
+    "requests": "Cambios por aprobar",
+    "noRequests": "No hay cambios pendientes.",
+    "round": "Jornada {{round}}",
+    "roundColumn": "Jornada",
+    "reasonLabel": "Motivo: {{reason}}",
+    "deadlines": "Límite para programar",
+    "noRounds": "Genera el calendario para poner los límites.",
+    "unscheduled": "Sin fecha",
+    "ofTotal": "{{count}} de {{total}}",
+    "deadline": "Fecha y hora límite",
+    "deadlineOf": "Límite de la jornada {{round}}",
+    "teamTitle": "Programación de partidos",
+    "teamHelp": "Programas los partidos en que tu equipo es local. Si el partido ya tiene fecha, el cambio lo aprueba el administrador.",
+    "noMatches": "Este equipo aún no tiene partidos.",
+    "noDate": "Sin fecha",
+    "deadlinePassed": "El límite venció el {{date}}",
+    "deadlineUntil": "Puedes programar hasta el {{date}}",
+    "pendingChange": "Cambio pedido para el {{date}}, por aprobar",
+    "schedule": "Programar",
+    "change": "Cambiar fecha",
+    "requestChange": "Pedir cambio",
+    "requestSent": "Solicitud enviada. El administrador debe aprobarla.",
+    "saved": "Partido programado.",
+    "needsApproval": "Este partido ya tiene fecha: el cambio se aplica cuando el administrador lo apruebe.",
+    "dateTime": "Fecha y hora",
+    "venue": "Sede",
+    "noVenue": "Sin sede",
+    "reason": "Motivo del cambio",
+    "sendRequest": "Enviar solicitud",
+    "pages": "Páginas del calendario",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "roundRange": "Jornadas {{from}} a {{to}} de {{total}}",
+    "roundLast": "Jornada {{from}} de {{total}}"
+  },
+  "referee": {
+    "title": "Mis partidos",
+    "help": "Partidos que te asignaron como árbitro.",
+    "empty": "Aún no tienes partidos asignados.",
+    "label": "Árbitro",
+    "none": "Sin asignar"
+  },
+  "users": {
+    "title": "Usuarios",
+    "help": "Crea las cuentas y elige qué perfil tiene cada persona. Nadie puede registrarse por su cuenta.",
+    "create": "Crear usuario",
+    "edit": "Editar",
+    "credentials": "Cuenta creada. Envíale estos datos a la persona; la contraseña no se vuelve a mostrar.",
+    "search": "Buscar por nombre o correo",
+    "user": "Usuario",
+    "profiles": "Perfiles",
+    "assigned": "Torneos y equipos",
+    "inactive": "Desactivada",
+    "enable": "Activar",
+    "disable": "Desactivar",
+    "email": "Correo",
+    "name": "Nombre",
+    "password": "Contraseña",
+    "newPassword": "Contraseña nueva (opcional)",
+    "passwordHelp": "La persona puede cambiarla en Mi perfil.",
+    "passwordRules": "Mínimo 8 caracteres, con mayúscula, minúscula, número y símbolo.",
+    "generate": "Generar",
+    "superAdminNote": "Es Super Admin: ya puede hacer todo.",
+    "role": {
+      "system_admin": "Super Admin",
+      "tournament_admin": "Admin",
+      "team_admin": "Encargado de Equipo",
+      "referee": "Arbitraje"
+    },
+    "assign": {
+      "tournament_admin": "Torneos que administra",
+      "team_admin": "Equipos a su cargo",
+      "referee": "Torneos donde arbitra"
+    }
   }
 }

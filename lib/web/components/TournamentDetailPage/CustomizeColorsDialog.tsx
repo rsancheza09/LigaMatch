@@ -23,7 +23,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { PublicTournamentView } from './PublicTournamentView';
+import { PublicTournamentView, SECTION_IDS } from './PublicTournamentView';
 import type { Match } from '@shared/api/matches';
 import {
   uploadTournamentBackground,
@@ -38,7 +38,6 @@ const DEFAULT_SECONDARY = '#FF8F00';
 const DEFAULT_BG = '#f8fafc';
 const DEFAULT_GRADIENT = 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)';
 
-const SECTION_IDS = ['matches', 'standings', 'topScorers', 'cards'] as const;
 
 function ColorPickerField({
   label,
@@ -187,9 +186,7 @@ export function CustomizeColorsDialog({
   );
   const [backgroundImage, setBackgroundImage] = useState(tournament.publicPageColors?.backgroundImage || '');
   const [sectionOrder, setSectionOrder] = useState<string[]>(
-    tournament.publicPageColors?.sectionOrder?.length
-      ? tournament.publicPageColors.sectionOrder
-      : [...SECTION_IDS]
+    [...new Set([...(tournament.publicPageColors?.sectionOrder ?? []), ...SECTION_IDS])]
   );
   const [sectionVisibility, setSectionVisibility] = useState<Record<string, boolean>>(
     tournament.publicPageColors?.sectionVisibility ?? {
@@ -197,6 +194,7 @@ export function CustomizeColorsDialog({
       standings: true,
       topScorers: true,
       cards: true,
+      sanctions: true,
     }
   );
   const [logoData, setLogoData] = useState<string | null>(tournament.logoUrl || null);
@@ -218,7 +216,7 @@ export function CustomizeColorsDialog({
       setBackgroundGradient(tournament.publicPageColors?.backgroundGradient || DEFAULT_GRADIENT);
       setBackgroundImage(tournament.publicPageColors?.backgroundImage || '');
       setSectionOrder(
-        tournament.publicPageColors?.sectionOrder?.length ? tournament.publicPageColors.sectionOrder : [...SECTION_IDS]
+        [...new Set([...(tournament.publicPageColors?.sectionOrder ?? []), ...SECTION_IDS])]
       );
       setSectionVisibility(
         tournament.publicPageColors?.sectionVisibility ?? {
@@ -226,6 +224,7 @@ export function CustomizeColorsDialog({
           standings: true,
           topScorers: true,
           cards: true,
+      sanctions: true,
         }
       );
       setLogoData(tournament.logoUrl || null);
@@ -350,6 +349,7 @@ export function CustomizeColorsDialog({
     standings: t('tournament.standings.title'),
     topScorers: t('tournament.topScorers.title'),
     cards: t('tournament.cardsByMatch.title'),
+    sanctions: t('sanctions.title'),
   };
 
   return (

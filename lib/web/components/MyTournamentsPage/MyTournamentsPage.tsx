@@ -18,6 +18,7 @@ import { useNavigate } from '@shared/navegacion';
 import { AppBar } from '@components/AppBar';
 import type { RootState } from '@shared/store';
 import { esTorneoPro, getMyTournaments } from '@shared/api/tournaments';
+import { MOSTRAR_PLANES } from '@shared/constants/funciones';
 import type { Tournament } from '@shared/api/tournaments';
 
 const theme = createTheme({
@@ -171,7 +172,9 @@ export const MyTournamentsPage = (props: MyTournamentsPageProps = {}) => {
                             }}
                           />
                         )}
-                        {esTorneoPro(tournament) ? (
+                        {!MOSTRAR_PLANES ? (
+                          <Chip label={t(tournament.isPublic ? 'gestion.public' : 'gestion.private')} size="small" variant="outlined" />
+                        ) : esTorneoPro(tournament) ? (
                           <Chip
                             label="PRO"
                             size="small"

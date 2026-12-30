@@ -1,121 +1,23 @@
 import type { Plugin, Request, ResponseToolkit } from '@hapi/hapi';
 import bcrypt from 'bcrypt';
 import crypto from 'node:crypto';
-import { PasswordResetToken, Role, TeamInvitation, TeamMember, User, UserRole } from '../models';
+import { PasswordResetToken, TeamMember, User } from '../models';
 import {
+  authChangePasswordPayload,
   authForgotPasswordPayload,
   authLoginPayload,
-  authRegisterByInvitePayload,
-  authRegisterPayload,
   authResetPasswordPayload,
   authUpdateMePayload,
 } from '../schemas';
 import { sendPasswordReset } from '../services/emailService';
-import { createBadRequest, createConflict, createNotFound, createUnauthorized } from '../errors';
-import { tieneRol } from '../utils/requireRole';
+import { createBadRequest, createNotFound, createUnauthorized } from '../errors';
+import { rolesDe } from '../utils/requireRole';
 import { generateToken } from './authPlugin';
 import { validatePassword } from '../utils/passwordValidation';
 
-const register = async (request: Request, h: ResponseToolkit) => {
-  const { email, password, name } = request.payload as {
-    email: string;
-    password: string;
-    name?: string;
-  };
-
-  if (!email || !password) {
-    throw createBadRequest(request, 'errors.emailAndPasswordRequired');
-  }
-
-  if (!validatePassword(password).isValid) {
-    throw createBadRequest(request, 'errors.passwordRequirements');
-  }
-
-  const existing = await User.query().findOne({ email: email.toLowerCase() });
-  if (existing) {
-    throw createConflict(request, 'errors.emailAlreadyRegistered');
-  }
-
-  const passwordHash = await bcrypt.hash(password, 12);
-  const user = await User.query().insert({
-    email: email.toLowerCase(),
-    passwordHash,
-    name: name?.trim() || undefined,
-  });
-
-  const token = await generateToken(user.id, user.email);
-  return h.response({ token, user: { id: user.id, email: user.email, name: user.name, plan: user.plan || 'free' } }).code(201);
-};
-
-const registerByInvite = async (request: Request, h: ResponseToolkit) => {
-  const { email, password, name, inviteToken } = request.payload as {
-    email: string;
-    password: string;
-    name?: string;
-    inviteToken: string;
-  };
-
-  const inv = await TeamInvitation.query()
-    .findOne({ token: inviteToken, status: 'pending' })
-    .withGraphFetched('team');
-  if (!inv) throw createNotFound(request, 'errors.invitationNotFoundOrExpired');
-  if (new Date(inv.expiresAt) < new Date()) {
-    await TeamInvitation.query().findById(inv.id).patch({ status: 'expired' });
-    throw createNotFound(request, 'errors.invitationExpired');
-  }
-  if (inv.email.toLowerCase() !== email.toLowerCase()) {
-    throw createBadRequest(request, 'errors.emailMustMatchInvited');
-  }
-  if (!validatePassword(password).isValid) {
-    throw createBadRequest(request, 'errors.passwordRequirements');
-  }
-
-  let user = await User.query().findOne({ email: email.toLowerCase() });
-  if (!user) {
-    const passwordHash = await bcrypt.hash(password, 12);
-    user = await User.query().insert({
-      email: email.toLowerCase(),
-      passwordHash,
-      name: name?.trim() || undefined,
-    });
-  }
-
-  const existingMember = await TeamMember.query().findOne({
-    teamId: inv.teamId,
-    userId: user.id,
-  });
-  if (!existingMember) {
-    await TeamMember.query().insert({
-      teamId: inv.teamId,
-      userId: user.id,
-      isAdmin: true,
-    });
-  } else if (!existingMember.isAdmin) {
-    await TeamMember.query().findById(existingMember.id).patch({ isAdmin: true });
-  }
-
-  const teamAdminRole = await Role.query().findOne({ name: 'team_admin' });
-  if (teamAdminRole) {
-    const hasRole = await UserRole.query().findOne({
-      userId: user.id,
-      roleId: teamAdminRole.id,
-    });
-    if (!hasRole) {
-      await UserRole.query().insert({
-        userId: user.id,
-        roleId: teamAdminRole.id,
-      });
-    }
-  }
-
-  await TeamInvitation.query().findById(inv.id).patch({ status: 'accepted' });
-
-  const token = await generateToken(user.id, user.email);
-  return h.response({
-    token,
-    user: { id: user.id, email: user.email, name: user.name, plan: user.plan || 'free' },
-    teamId: inv.teamId,
-  }).code(201);
+const perfiles = async (userId: string) => {
+  const roles = await rolesDe(userId);
+  return { roles, isSuperAdmin: roles.includes('system_admin') };
 };
 
 const login = async (request: Request, h: ResponseToolkit) => {
@@ -135,6 +37,10 @@ const login = async (request: Request, h: ResponseToolkit) => {
     throw createUnauthorized(request, 'errors.invalidCredentials');
   }
 
+  if (!user.isActive) {
+    throw createUnauthorized(request, 'errors.accountDisabled');
+  }
+
   const adminTeam = await TeamMember.query()
     .where({ userId: user.id, isAdmin: true })
     .orderBy('createdAt', 'asc')
@@ -148,7 +54,7 @@ const login = async (request: Request, h: ResponseToolkit) => {
       email: user.email,
       name: user.name,
       plan: user.plan || 'free',
-      isSuperAdmin: await tieneRol(user.id, 'system_admin'),
+      ...(await perfiles(user.id)),
     },
   };
   if (adminTeam) {
@@ -158,7 +64,7 @@ const login = async (request: Request, h: ResponseToolkit) => {
 };
 
 const me = async (request: Request) => {
-  const { userId } = request.auth.credentials as { userId: string };
+  const { userId, actorId } = request.auth.credentials as { userId: string; actorId?: string };
   const user = await User.query().findById(userId).select('id', 'email', 'name', 'plan', 'createdAt');
   if (!user) {
     throw createNotFound(request, 'errors.userNotFound');
@@ -170,7 +76,8 @@ const me = async (request: Request) => {
   return {
     ...user,
     plan: user.plan || 'free',
-    isSuperAdmin: await tieneRol(userId, 'system_admin'),
+    ...(await perfiles(userId)),
+    viewingAs: !!actorId,
     teamId: adminTeam?.teamId,
   };
 };
@@ -197,9 +104,23 @@ const updateMe = async (request: Request, h: ResponseToolkit) => {
   return h.response({
     ...updated,
     plan: updated?.plan || 'free',
-    isSuperAdmin: await tieneRol(userId, 'system_admin'),
+    ...(await perfiles(userId)),
     teamId: adminTeam?.teamId,
   });
+};
+
+const changePassword = async (request: Request, h: ResponseToolkit) => {
+  const { userId } = request.auth.credentials as { userId: string };
+  const { currentPassword, newPassword } = request.payload as { currentPassword: string; newPassword: string };
+  const user = await User.query().findById(userId);
+  if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    throw createBadRequest(request, 'errors.currentPasswordInvalid');
+  }
+  if (!validatePassword(newPassword).isValid) {
+    throw createBadRequest(request, 'errors.passwordRequirements');
+  }
+  await User.query().findById(userId).patch({ passwordHash: await bcrypt.hash(newPassword, 12) });
+  return h.response().code(204);
 };
 
 const RESET_TOKEN_EXPIRY_HOURS = 1;
@@ -250,43 +171,6 @@ export const authRoutes: Plugin<void> = {
   name: 'authRoutes',
   register: (server) => {
     server.route([
-      {
-        method: 'POST',
-        path: '/auth/register',
-        options: {
-          auth: false,
-          tags: ['api', 'auth'],
-          description: 'Register a new user',
-          notes: 'Creates account and returns JWT token',
-          validate: {
-            payload: authRegisterPayload,
-          },
-          plugins: {
-            'hapi-swagger': {
-              responses: {
-                201: { description: 'User created' },
-                400: { description: 'Validation error' },
-                409: { description: 'Email already registered' },
-              },
-            },
-          },
-        },
-        handler: register,
-      },
-      {
-        method: 'POST',
-        path: '/auth/register-by-invite',
-        options: {
-          auth: false,
-          tags: ['api', 'auth'],
-          description: 'Register via team invitation',
-          notes: 'Creates account, links to team as owner, assigns team_admin role',
-          validate: {
-            payload: authRegisterByInvitePayload,
-          },
-        },
-        handler: registerByInvite,
-      },
       {
         method: 'POST',
         path: '/auth/login',
@@ -353,6 +237,17 @@ export const authRoutes: Plugin<void> = {
           },
         },
         handler: updateMe,
+      },
+      {
+        method: 'POST',
+        path: '/auth/change-password',
+        options: {
+          auth: { mode: 'required' },
+          tags: ['api', 'auth'],
+          description: 'Change own password',
+          validate: { payload: authChangePasswordPayload },
+        },
+        handler: changePassword,
       },
       {
         method: 'POST',

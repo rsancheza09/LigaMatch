@@ -161,26 +161,6 @@ export const HomePage = () => {
                 >
                   {t('app.cta.secondary')}
                 </Button>
-                {!isLoggedIn && (
-                  <Button
-                    variant="outlined"
-                    size="large"
-                    onClick={() => navigate('/register')}
-                    sx={{
-                      borderColor: 'secondary.main',
-                      color: 'secondary.main',
-                      px: 4,
-                      py: 1.5,
-                      fontSize: '1rem',
-                      '&:hover': {
-                        borderColor: 'secondary.dark',
-                        bgcolor: 'rgba(46,125,50,0.08)',
-                      },
-                    }}
-                  >
-                    {t('auth.register.title')}
-                  </Button>
-                )}
                 {MOSTRAR_PLANES && (
                   <Link
                     component="button"
@@ -365,7 +345,7 @@ export const HomePage = () => {
                         variant="outlined"
                         fullWidth
                         sx={{ mt: 3 }}
-                        onClick={() => (isLoggedIn && userPlan === 'free' ? undefined : navigate('/register'))}
+                        onClick={() => (isLoggedIn && userPlan === 'free' ? undefined : navigate('/login'))}
                         disabled={isLoggedIn && userPlan === 'free'}
                       >
                         {isLoggedIn && userPlan === 'free'
@@ -451,7 +431,7 @@ export const HomePage = () => {
                         variant="contained"
                         fullWidth
                         sx={{ mt: 3, bgcolor: 'secondary.main', '&:hover': { bgcolor: 'secondary.dark' } }}
-                        onClick={() => (isLoggedIn && userPlan === 'pro' ? undefined : navigate('/register'))}
+                        onClick={() => (isLoggedIn && userPlan === 'pro' ? undefined : navigate('/login'))}
                         disabled={isLoggedIn && userPlan === 'pro'}
                       >
                         {isLoggedIn && userPlan === 'pro'
@@ -537,7 +517,7 @@ export const HomePage = () => {
                         variant="outlined"
                         fullWidth
                         sx={{ mt: 3, borderColor: 'primary.main', color: 'primary.main' }}
-                        onClick={() => (isLoggedIn && userPlan === 'fullPro' ? undefined : navigate('/register'))}
+                        onClick={() => (isLoggedIn && userPlan === 'fullPro' ? undefined : navigate('/login'))}
                         disabled={isLoggedIn && userPlan === 'fullPro'}
                       >
                         {isLoggedIn && userPlan === 'fullPro'

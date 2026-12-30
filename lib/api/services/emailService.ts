@@ -9,38 +9,6 @@ const transporter = nodemailer.createTransport(
   }
 );
 
-export async function sendTeamInvitation(params: {
-  to: string;
-  teamName: string;
-  tournamentName: string;
-  inviteUrl: string;
-  expiresAt: string;
-}): Promise<void> {
-  const { to, teamName, tournamentName, inviteUrl, expiresAt } = params;
-  const appUrl = process.env.APP_URL || 'http://localhost:4000';
-
-  if (!process.env.SMTP_URL && !process.env.SMTP_HOST) {
-    console.log('[email] Team invitation (no SMTP configured):', { to, teamName, tournamentName, inviteUrl });
-    return;
-  }
-  await transporter.sendMail({
-    from: process.env.SMTP_FROM || 'LigaMatch <noreply@ligamatch.local>',
-    to,
-    subject: `Invitación a gestionar el equipo "${teamName}" en ${tournamentName}`,
-    html: `
-      <h2>Invitación a LigaMatch</h2>
-      <p>Has sido invitado a gestionar el equipo <strong>${teamName}</strong> en el torneo <strong>${tournamentName}</strong>.</p>
-      <p>Haz clic en el siguiente enlace para crear tu cuenta y acceder al equipo:</p>
-      <p><a href="${inviteUrl}">${inviteUrl}</a></p>
-      <p>Este enlace expira el ${new Date(expiresAt).toLocaleString('es-ES')}.</p>
-      <p>Si no esperabas esta invitación, puedes ignorar este correo.</p>
-      <hr>
-      <p style="color:#888;font-size:12px">LigaMatch - Organiza torneos sin complicaciones</p>
-    `,
-    text: `Invitación a gestionar el equipo "${teamName}" en ${tournamentName}. Crea tu cuenta en: ${inviteUrl}. Expira: ${expiresAt}`,
-  });
-}
-
 export async function sendPasswordReset(params: {
   to: string;
   resetUrl: string;

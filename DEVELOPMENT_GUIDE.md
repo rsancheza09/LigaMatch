@@ -7,10 +7,9 @@ Guía ordenada para completar cada sección del proyecto y sugerencias basadas e
 ## 1. Estado actual (lo que ya existe)
 
 ### 1.1 Autenticación
-- [x] Login / Registro
-- [x] Registro por invitación (equipos)
+- [x] Login (las cuentas las crea el Super Admin; ver "Perfiles" en el README)
 - [x] Redux + persistencia en localStorage
-- [x] Roles: `system_admin`, `tournament_admin`, `team_admin`
+- [x] Roles: `system_admin`, `tournament_admin`, `team_admin`, `referee`
 - [x] Planes: `free` / `pro`
 
 ### 1.2 Torneos
@@ -27,8 +26,7 @@ Guía ordenada para completar cada sección del proyecto y sugerencias basadas e
 
 ### 1.3 Equipos
 - [x] Crear equipo desde torneo
-- [x] Invitar dueño por email
-- [x] Registro por invitación
+- [x] Asignar encargados con cuentas existentes
 - [x] Agregar jugadores (datos extendidos: nombre, categoría, documento de identidad, datos del padre/madre/encargado: nombre, parentesco, cédula, teléfono, correo; documentos y foto)
 - [x] Editar jugadores (PATCH; admin equipo o admin torneo)
 - [x] Asignar categoría de edad al jugador

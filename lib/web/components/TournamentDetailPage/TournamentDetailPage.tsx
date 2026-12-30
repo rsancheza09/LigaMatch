@@ -38,7 +38,7 @@ import {
   Typography,
 } from '@mui/material';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
-import { MOSTRAR_FUTSAL } from '@shared/constants/funciones';
+import { MOSTRAR_FUTSAL, MOSTRAR_PLANES } from '@shared/constants/funciones';
 import { appTheme, heroGradient } from '@shared/theme';
 import AddIcon from '@mui/icons-material/Add';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
@@ -51,7 +51,6 @@ import PauseCircleIcon from '@mui/icons-material/PauseCircle';
 import PlayCircleIcon from '@mui/icons-material/PlayCircle';
 import ImageIcon from '@mui/icons-material/Image';
 import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
-import PublicIcon from '@mui/icons-material/Public';
 import PaletteIcon from '@mui/icons-material/Palette';
 import SearchIcon from '@mui/icons-material/Search';
 import EditCalendarIcon from '@mui/icons-material/EditCalendar';
@@ -67,6 +66,8 @@ import { useSelector } from 'react-redux';
 import { Link, useNavigate, useParams } from '@shared/navegacion';
 
 import { AppBar } from '@components/AppBar';
+import { LogoAndVisibility, SanctionsCard, ScheduleRulesCard, TournamentPeople } from '@components/Gestion';
+import { getTournamentStaff, type PersonasTorneo } from '@shared/api/administracion';
 import {
   createMatch,
   deleteMatch,
@@ -281,7 +282,9 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
   const [editMatchOpen, setEditMatchOpen] = useState(false);
   const [editMatch, setEditMatch] = useState<Match | null>(null);
   const [editScheduledAt, setEditScheduledAt] = useState('');
+  const [editRefereeId, setEditRefereeId] = useState('');
   const [editSubmitting, setEditSubmitting] = useState(false);
+  const [personas, setPersonas] = useState<PersonasTorneo>({ admins: [], referees: [] });
   const [addMatchOpen, setAddMatchOpen] = useState(false);
   const [addMatchForm, setAddMatchForm] = useState({
     homeTeamId: '',
@@ -356,7 +359,7 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
   const [colorsDialogOpen, setColorsDialogOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [matchesFilter, setMatchesFilter] = useState('');
-  const [matchesSortBy, setMatchesSortBy] = useState<'group' | 'home' | 'away' | 'scheduledAt'>('scheduledAt');
+  const [matchesSortBy, setMatchesSortBy] = useState<'round' | 'group' | 'home' | 'away' | 'scheduledAt'>('round');
   const [matchesSortOrder, setMatchesSortOrder] = useState<'asc' | 'desc'>('asc');
   const [matchesPage, setMatchesPage] = useState(0);
   const [matchesRowsPerPage, setMatchesRowsPerPage] = useState(10);
@@ -382,7 +385,7 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
   const [loadingTournamentPlayers, setLoadingTournamentPlayers] = useState(false);
 
   const tournamentIsPro = esTorneoPro(tournament);
-  const showProBadge = isLoggedIn && (!isPro || !tournamentIsPro);
+  const showProBadge = MOSTRAR_PLANES && isLoggedIn && (!isPro || !tournamentIsPro);
   const proSectionsDisabled = !tournamentIsPro;
 
   const loadMatches = useCallback(async () => {
@@ -458,13 +461,13 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
   }, [tournament?.id, tournamentPlayersPage, tournamentPlayersAgeCategoryFilter]);
 
   useEffect(() => {
-    if (!addTeamOpen || addTeamMode !== 'existing' || !tournament?.id || !(tournament.logoUrl || tournament.publicPageColors)) return;
+    if (!addTeamOpen || addTeamMode !== 'existing' || !tournament?.id || !tournamentIsPro) return;
     setAvailableTeamsLoading(true);
     listAvailableTeams(tournament.id)
       .then(setAvailableTeams)
       .catch(() => setAvailableTeams([]))
       .finally(() => setAvailableTeamsLoading(false));
-  }, [addTeamOpen, addTeamMode, tournament?.id, tournament?.logoUrl, tournament?.publicPageColors]);
+  }, [addTeamOpen, addTeamMode, tournament?.id, tournamentIsPro]);
 
   useEffect(() => {
     if (!tournament?.isTournamentAdmin) return;
@@ -497,6 +500,13 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
       .then(setPlayerChangeRequests)
       .catch(() => setPlayerChangeRequests([]))
       .finally(() => setLoadingPlayerRequests(false));
+  }, [tournament?.id, tournament?.isTournamentAdmin]);
+
+  useEffect(() => {
+    if (!tournament?.id || !tournament.isTournamentAdmin) return;
+    getTournamentStaff(tournament.id)
+      .then(setPersonas)
+      .catch(() => setPersonas({ admins: [], referees: [] }));
   }, [tournament?.id, tournament?.isTournamentAdmin]);
 
   useEffect(() => {
@@ -655,7 +665,9 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
     }
     list = [...list].sort((a, b) => {
       let cmp = 0;
-      if (matchesSortBy === 'group') {
+      if (matchesSortBy === 'round') {
+        cmp = a.round - b.round;
+      } else if (matchesSortBy === 'group') {
         const ga = a.group?.name ?? '';
         const gb = b.group?.name ?? '';
         cmp = ga.localeCompare(gb);
@@ -1077,33 +1089,10 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
 
               {isLoggedIn && tournament.isTournamentAdmin && (
                 <>
-                  {/* PRO: Make public */}
-                  <Card
-                    variant="outlined"
-                    sx={{
-                      mb: 2,
-                      opacity: proSectionsDisabled ? 0.7 : 1,
-                      pointerEvents: proSectionsDisabled ? 'none' : 'auto',
-                    }}
-                  >
-                    <CardContent sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <PublicIcon color={tournament.isPublic && !proSectionsDisabled ? 'primary' : 'disabled'} />
-                        <Typography>
-                          {tournament.isPublic && !proSectionsDisabled
-                            ? t('tournament.detail.publicEnabled')
-                            : t('tournament.detail.makePublic')}
-                        </Typography>
-                      </Box>
-                      {showProBadge && (
-                        proSectionsDisabled ? (
-                          <Chip label={t('app.myTournaments.convertToPro')} size="small" color="secondary" />
-                        ) : (
-                          <ProBadge />
-                        )
-                      )}
-                    </CardContent>
-                  </Card>
+                  <LogoAndVisibility
+                    tournament={tournament}
+                    onChange={(cambios) => setTournament((prev) => prev && { ...prev, ...cambios })}
+                  />
 
                   {/* PRO: Custom colors - only open when tournament is PRO */}
                   <Card
@@ -1245,7 +1234,28 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                 };
                 const curr = (selectedReq.player ?? {}) as PlayerLike;
                 const changeLines: Array<{ label: string; current: string; requested: string } | { label: string; value: string }> = [];
-                if (selectedReq.type === 'add') {
+                const esStaff = selectedReq.subject === 'staff';
+                const nombreStaff = selectedReq.staff?.fullName ?? selectedReq.payload?.fullName;
+                if (esStaff) {
+                  const campos = [
+                    ['fullName', 'fullName'],
+                    ['idDocumentNumber', 'idNumber'],
+                    ['type', 'type'],
+                    ['coachLicense', 'coachLicense'],
+                  ] as const;
+                  const mostrar = (campo: string, v: unknown) =>
+                    !v ? '—' : campo === 'type' ? t(`team.detail.technicalStaff.type.${v}`) : String(v);
+                  for (const [campo, etiqueta] of campos) {
+                    if (!(campo in p)) continue;
+                    const label = t(`team.detail.technicalStaff.${etiqueta}`);
+                    const pedido = mostrar(campo, p[campo]);
+                    if (selectedReq.type !== 'edit') changeLines.push({ label, value: pedido });
+                    else {
+                      const actual = mostrar(campo, selectedReq.staff?.[campo]);
+                      if (actual !== pedido) changeLines.push({ label, current: actual, requested: pedido });
+                    }
+                  }
+                } else if (selectedReq.type === 'add') {
                   if (payloadName) changeLines.push({ label: t('playerChangeRequests.fieldName'), value: payloadName });
                   if (pTyped.birthYear != null) changeLines.push({ label: t('playerChangeRequests.fieldBirthYear'), value: String(pTyped.birthYear) });
                   if (pTyped.birthDate) changeLines.push({ label: t('playerChangeRequests.fieldBirthDate'), value: formatBirthDateMMDDYYYY(pTyped.birthDate) || pTyped.birthDate });
@@ -1289,7 +1299,9 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                         <Typography variant="body2"><strong>{t('playerChangeRequests.teamOwner')}:</strong> {selectedReq.teamOwner?.name ?? '—'}</Typography>
                         <Typography variant="body2">
                           <strong>{t('playerChangeRequests.requestType')}:</strong>{' '}
-                          {selectedReq.type === 'add'
+                          {esStaff
+                            ? `${t(`staff.request.${selectedReq.type}`)}: ${nombreStaff ?? '—'}`
+                            : selectedReq.type === 'add'
                             ? t('playerChangeRequests.typeAdd')
                             : selectedReq.type === 'edit'
                               ? t('playerChangeRequests.typeEdit')
@@ -1347,8 +1359,10 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
               })()}
             </Dialog>
 
+            <TournamentPeople tournamentId={tournament.id} personas={personas} onChange={setPersonas} />
+
             {/* Registered teams */}
-            <Card elevation={0} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+            <Card elevation={0} sx={{ mt: 3, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
               <CardContent>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, flexWrap: 'wrap', gap: 1 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -1594,6 +1608,15 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                       <Table size="small" sx={{ minWidth: 400 }}>
                         <TableHead>
                           <TableRow>
+                            <TableCell>
+                              <TableSortLabel
+                                active={matchesSortBy === 'round'}
+                                direction={matchesSortBy === 'round' ? matchesSortOrder : 'asc'}
+                                onClick={() => handleMatchesSort('round')}
+                              >
+                                {t('schedule.roundColumn')}
+                              </TableSortLabel>
+                            </TableCell>
                             {matches.some((m) => m.group) && (
                               <TableCell>
                                 <TableSortLabel
@@ -1642,6 +1665,7 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                         <TableBody>
                           {paginatedMatches.map((m) => (
                             <TableRow key={m.id}>
+                              <TableCell>{m.round}</TableCell>
                               {matches.some((x) => x.group) && (
                                 <TableCell>{m.group?.name ?? '—'}</TableCell>
                               )}
@@ -1737,8 +1761,13 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                               </TableCell>
                               <TableCell>
                                 {m.scheduledAt
-                                  ? new Date(m.scheduledAt).toLocaleString()
+                                  ? new Date(m.scheduledAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })
                                   : '—'}
+                                {m.referee && (
+                                  <Typography variant="caption" color="text.secondary" display="block">
+                                    {t('referee.label')}: {personas.referees.find((p) => p.id === m.referee?.id)?.name || m.referee.name || personas.referees.find((p) => p.id === m.referee?.id)?.email}
+                                  </Typography>
+                                )}
                               </TableCell>
                               <TableCell sx={{ minWidth: 140 }}>
                                 {tournament.isSingleVenue ? (
@@ -1818,6 +1847,7 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                                               ? toLocalDateTimeString(m.scheduledAt)
                                               : ''
                                           );
+                                          setEditRefereeId(m.refereeId ?? '');
                                           setEditMatchOpen(true);
                                         }}
                                         aria-label={t('tournament.matches.editDate')}
@@ -1883,6 +1913,8 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                 )}
               </CardContent>
             </Card>
+
+            <ScheduleRulesCard tournamentId={tournament.id} matches={matches} onMatchesChanged={loadMatches} />
 
             {/* Standings */}
             <Card
@@ -2272,6 +2304,8 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
               </Card>
             )}
 
+            <SanctionsCard tournamentId={tournament.id} teams={teams} />
+
             {/* Lista de jugadores */}
             <Card
               elevation={0}
@@ -2463,69 +2497,10 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                         </TableHead>
                         <TableBody>
                           {sortedPlayerChangeRequests.map((req) => {
-                            const ageCategories = tournament?.ageCategories ?? [];
-                            const getCategoryName = (id: string | null | undefined) =>
-                              id ? ageCategories.find((c) => c.id === id)?.name ?? id : null;
                             const payloadName =
                               req.payload?.name ||
                               [req.payload?.firstName, req.payload?.lastName].filter(Boolean).join(' ') ||
                               null;
-                            const currName = req.player
-                              ? req.player.name ||
-                                [req.player.firstName, req.player.lastName].filter(Boolean).join(' ') ||
-                                '—'
-                              : '—';
-                            type PlayerLike = {
-                              name?: string;
-                              firstName?: string | null;
-                              lastName?: string | null;
-                              birthYear?: number;
-                              birthDate?: string | null;
-                              tournamentAgeCategoryId?: string | null;
-                              idDocumentType?: string | null;
-                              idDocumentNumber?: string | null;
-                              guardianName?: string | null;
-                              guardianRelation?: string | null;
-                              guardianPhone?: string | null;
-                              guardianEmail?: string | null;
-                            };
-                            const curr = (req.player ?? {}) as PlayerLike;
-                            const p = req.payload ?? {};
-                            const changeLines: Array<{ label: string; current: string; requested: string } | { label: string; value: string }> = [];
-                            if (req.type === 'add') {
-                              if (payloadName) changeLines.push({ label: t('playerChangeRequests.fieldName'), value: payloadName });
-                              if (p.birthYear != null) changeLines.push({ label: t('playerChangeRequests.fieldBirthYear'), value: String(p.birthYear) });
-                              if (p.birthDate) changeLines.push({ label: t('playerChangeRequests.fieldBirthDate'), value: formatBirthDateMMDDYYYY(p.birthDate) || p.birthDate });
-                              const catName = getCategoryName(p.tournamentAgeCategoryId ?? undefined);
-                              if (catName) changeLines.push({ label: t('playerChangeRequests.fieldCategory'), value: catName });
-                              if (p.idDocumentType != null) changeLines.push({ label: t('playerChangeRequests.fieldIdDocumentType'), value: p.idDocumentType || '—' });
-                              if (p.idDocumentNumber != null) changeLines.push({ label: t('playerChangeRequests.fieldIdDocumentNumber'), value: p.idDocumentNumber || '—' });
-                              if (p.guardianName != null) changeLines.push({ label: t('playerChangeRequests.fieldGuardianName'), value: p.guardianName || '—' });
-                              if (p.guardianRelation != null) changeLines.push({ label: t('playerChangeRequests.fieldGuardianRelation'), value: p.guardianRelation || '—' });
-                              if (p.guardianPhone != null) changeLines.push({ label: t('playerChangeRequests.fieldGuardianPhone'), value: p.guardianPhone || '—' });
-                              if (p.guardianEmail != null) changeLines.push({ label: t('playerChangeRequests.fieldGuardianEmail'), value: p.guardianEmail || '—' });
-                            } else if (req.type === 'edit' && req.player) {
-                              const fmt = (v: string | number | null | undefined) => (v === undefined || v === null || v === '' ? '—' : String(v));
-                              const requestedName = p.name ?? ([p.firstName, p.lastName].filter(Boolean).join(' ') || undefined);
-                              if ('name' in p || 'firstName' in p || 'lastName' in p) {
-                                changeLines.push({ label: t('playerChangeRequests.fieldName'), current: currName, requested: fmt(requestedName) });
-                              }
-                              if ('birthYear' in p) changeLines.push({ label: t('playerChangeRequests.fieldBirthYear'), current: fmt(curr.birthYear), requested: fmt(p.birthYear) });
-                              if ('birthDate' in p) changeLines.push({ label: t('playerChangeRequests.fieldBirthDate'), current: formatBirthDateMMDDYYYY(curr.birthDate) || fmt(curr.birthDate), requested: formatBirthDateMMDDYYYY(p.birthDate) || fmt(p.birthDate) });
-                              if ('tournamentAgeCategoryId' in p) {
-                                const currCat = getCategoryName(curr.tournamentAgeCategoryId) ?? '—';
-                                const reqCat = getCategoryName(p.tournamentAgeCategoryId ?? undefined) ?? '—';
-                                changeLines.push({ label: t('playerChangeRequests.fieldCategory'), current: currCat, requested: reqCat });
-                              }
-                              if ('idDocumentType' in p) changeLines.push({ label: t('playerChangeRequests.fieldIdDocumentType'), current: fmt(curr.idDocumentType), requested: fmt(p.idDocumentType) });
-                              if ('idDocumentNumber' in p) changeLines.push({ label: t('playerChangeRequests.fieldIdDocumentNumber'), current: fmt(curr.idDocumentNumber), requested: fmt(p.idDocumentNumber) });
-                              if ('guardianName' in p) changeLines.push({ label: t('playerChangeRequests.fieldGuardianName'), current: fmt(curr.guardianName), requested: fmt(p.guardianName) });
-                              if ('guardianRelation' in p) changeLines.push({ label: t('playerChangeRequests.fieldGuardianRelation'), current: fmt(curr.guardianRelation), requested: fmt(p.guardianRelation) });
-                              if ('guardianPhone' in p) changeLines.push({ label: t('playerChangeRequests.fieldGuardianPhone'), current: fmt(curr.guardianPhone), requested: fmt(p.guardianPhone) });
-                              if ('guardianEmail' in p) changeLines.push({ label: t('playerChangeRequests.fieldGuardianEmail'), current: fmt(curr.guardianEmail), requested: fmt(p.guardianEmail) });
-                            } else if (req.type === 'delete') {
-                              if (req.player) changeLines.push({ label: t('playerChangeRequests.fieldName'), value: req.player.name });
-                            }
                             const requestDateStr = req.createdAt
                               ? new Date(req.createdAt).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
                               : '—';
@@ -2534,7 +2509,9 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                               <TableCell sx={{ whiteSpace: 'nowrap' }}>{requestDateStr}</TableCell>
                               <TableCell>{req.team?.name ?? '-'}</TableCell>
                               <TableCell>
-                                {req.type === 'add'
+                                {req.subject === 'staff'
+                                  ? `${t(`staff.request.${req.type}`)}: ${req.staff?.fullName ?? req.payload?.fullName ?? '—'}`
+                                  : req.type === 'add'
                                   ? t('playerChangeRequests.typeAdd')
                                   : req.type === 'edit'
                                     ? t('playerChangeRequests.typeEdit')
@@ -2751,6 +2728,20 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                 >
                   {t('tournament.matches.clearDate')}
                 </Button>
+                <FormControl fullWidth sx={{ mt: 2 }}>
+                  <InputLabel id="arbitro-label">{t('referee.label')}</InputLabel>
+                  <Select
+                    labelId="arbitro-label"
+                    label={t('referee.label')}
+                    value={editRefereeId}
+                    onChange={(e) => setEditRefereeId(e.target.value)}
+                  >
+                    <MenuItem value="">{t('referee.none')}</MenuItem>
+                    {personas.referees.map((p) => (
+                      <MenuItem key={p.id} value={p.id}>{p.name || p.email}</MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
               </DialogContent>
               <DialogActions>
                 <Button onClick={() => setEditMatchOpen(false)}>
@@ -2766,6 +2757,7 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                         scheduledAt: editScheduledAt
                           ? new Date(editScheduledAt).toISOString()
                           : null,
+                        refereeId: editRefereeId || null,
                       });
                       setMatches((prev) =>
                         prev.map((m) =>
@@ -3754,7 +3746,7 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                       value={addTeamEmail}
                       onChange={(e) => setAddTeamEmail(e.target.value)}
                       fullWidth
-                      required
+                      helperText={t('team.add.ownerEmailHelp')}
                     />
                   </>
                 ) : (
@@ -3798,33 +3790,25 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                   <Button
                     variant="contained"
                     onClick={async () => {
-                      if (!addTeamName.trim() || !addTeamEmail.trim()) return;
+                      if (!addTeamName.trim()) return;
                       setAddTeamSubmitting(true);
                       setAddTeamError('');
                       try {
-                        const result = await createTeam(tournament.id, {
+                        await createTeam(tournament.id, {
                           name: addTeamName.trim(),
                           description: addTeamDesc.trim() || undefined,
-                          ownerEmail: addTeamEmail.trim(),
+                          ownerEmail: addTeamEmail.trim() || undefined,
                         });
                         setAddTeamOpen(false);
                         const updated = await getTournament(slugOrId ?? '');
                         setTournament(updated);
-                        const inviteUrl = result.inviteUrl;
-                        if (inviteUrl) {
-                          try {
-                            await navigator.clipboard.writeText(inviteUrl);
-                          } catch {
-                            /* ignore */
-                          }
-                        }
                       } catch (err) {
                         setAddTeamError(err instanceof Error ? err.message : t('team.add.error'));
                       } finally {
                         setAddTeamSubmitting(false);
                       }
                     }}
-                    disabled={addTeamSubmitting || !addTeamName.trim() || !addTeamEmail.trim()}
+                    disabled={addTeamSubmitting || !addTeamName.trim()}
                   >
                     {addTeamSubmitting ? t('team.add.submitting') : t('team.add.submit')}
                   </Button>
@@ -4100,7 +4084,7 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                         }));
                       }
                       const updated = await updateTournament(tournament.id, payload);
-                      setTournament({ ...updated, isTournamentAdmin: true });
+                      setTournament((prev) => ({ ...prev, ...updated, isTournamentAdmin: true }));
                       setEditTournamentOpen(false);
                     } catch (err) {
                       setEditTournamentError(
@@ -4138,7 +4122,7 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                     setActionSubmitting(true);
                     try {
                       const updated = await suspendTournament(tournament.id);
-                      setTournament({ ...updated, isTournamentAdmin: true });
+                      setTournament((prev) => ({ ...prev, ...updated, isTournamentAdmin: true }));
                       setConfirmSuspendOpen(false);
                     } finally {
                       setActionSubmitting(false);
@@ -4168,7 +4152,7 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                     setActionSubmitting(true);
                     try {
                       const updated = await renewTournament(tournament.id);
-                      setTournament({ ...updated, isTournamentAdmin: true });
+                      setTournament((prev) => ({ ...prev, ...updated, isTournamentAdmin: true }));
                       setConfirmRenewOpen(false);
                     } finally {
                       setActionSubmitting(false);
@@ -4194,7 +4178,7 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                 loadingStandings={loadingStandings}
                 onSave={async (params) => {
                   const updated = await updateTournament(tournament.id, params);
-                  setTournament({ ...updated, isTournamentAdmin: true });
+                  setTournament((prev) => ({ ...prev, ...updated, isTournamentAdmin: true }));
                 }}
               />
             )}

@@ -27,6 +27,7 @@ import NotificationsIcon from '@mui/icons-material/Notifications';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import HomeIcon from '@mui/icons-material/Home';
 import PersonIcon from '@mui/icons-material/Person';
+import VisibilityIcon from '@mui/icons-material/Visibility';
 import SportsSoccerIcon from '@mui/icons-material/SportsSoccer';
 import CardMembershipIcon from '@mui/icons-material/CardMembership';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -40,6 +41,7 @@ import { listNotifications, markAllNotificationsRead, markNotificationRead } fro
 import type { Notification } from '@shared/api/notifications';
 
 import { MOSTRAR_FUTSAL, MOSTRAR_PLANES } from '@shared/constants/funciones';
+import { ViewAsBanner, ViewAsDialog } from '@components/Gestion/ViewAs';
 import { appBarGradient } from '@shared/theme';
 const logoUrl = '/ligamatch-logo.png';
 
@@ -75,6 +77,7 @@ export const AppBar = ({
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const isLoggedIn = useSelector((state: RootState) => state.auth.isLoggedIn);
   const user = useSelector((state: RootState) => state.auth.user);
+  const [verComoAbierto, setVerComoAbierto] = useState(false);
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
   const [userMenuAnchor, setUserMenuAnchor] = useState<null | HTMLElement>(null);
   const [notifAnchorEl, setNotifAnchorEl] = useState<null | HTMLElement>(null);
@@ -439,6 +442,19 @@ export const AppBar = ({
                       </ListItemIcon>
                       <ListItemText>{t('auth.profile.title')}</ListItemText>
                     </MenuItem>
+                    {user?.isSuperAdmin && (
+                      <MenuItem
+                        onClick={() => {
+                          closeMenu();
+                          setVerComoAbierto(true);
+                        }}
+                      >
+                        <ListItemIcon>
+                          <VisibilityIcon fontSize="small" />
+                        </ListItemIcon>
+                        <ListItemText>{t('viewAs.title')}</ListItemText>
+                      </MenuItem>
+                    )}
                     <MenuItem
                       onClick={() => {
                         closeMenu();
@@ -537,6 +553,19 @@ export const AppBar = ({
                       </ListItemIcon>
                       <ListItemText>{t('auth.profile.title')}</ListItemText>
                     </MenuItem>
+                    {user?.isSuperAdmin && (
+                      <MenuItem
+                        onClick={() => {
+                          closeUserMenu();
+                          setVerComoAbierto(true);
+                        }}
+                      >
+                        <ListItemIcon>
+                          <VisibilityIcon fontSize="small" />
+                        </ListItemIcon>
+                        <ListItemText>{t('viewAs.title')}</ListItemText>
+                      </MenuItem>
+                    )}
                     <Divider />
                     <MenuItem
                       onClick={() => {
@@ -576,6 +605,8 @@ export const AppBar = ({
           )}
         </Box>
       </Toolbar>
+      {user?.viewingAs && <ViewAsBanner user={user} />}
+      {verComoAbierto && <ViewAsDialog onClose={() => setVerComoAbierto(false)} />}
     </MuiAppBar>
   );
 };

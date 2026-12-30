@@ -1,6 +1,7 @@
 import { Model } from './Model';
 import { Player } from './Player';
 import { Team } from './Team';
+import { TeamTechnicalStaff } from './TeamTechnicalStaff';
 import { Tournament } from './Tournament';
 import { User } from './User';
 
@@ -21,6 +22,9 @@ export class PlayerChangeRequest extends Model {
   tournamentId!: string;
   teamId!: string;
   playerId!: string | null;
+  /** 'staff': la solicitud es sobre el cuerpo técnico (staffId) y no sobre un jugador. */
+  subject!: 'player' | 'staff';
+  staffId!: string | null;
   type!: PlayerChangeRequestType;
   payload!: PlayerChangeRequestPayload;
   requestedByUserId!: string;
@@ -39,7 +43,7 @@ export class PlayerChangeRequest extends Model {
         relation: Model.BelongsToOneRelation,
         modelClass: Tournament,
         join: {
-          from: 'player_change_requests.tournament_id',
+          from: 'player_change_requests.tournamentId',
           to: 'tournaments.id',
         },
       },
@@ -47,7 +51,7 @@ export class PlayerChangeRequest extends Model {
         relation: Model.BelongsToOneRelation,
         modelClass: Team,
         join: {
-          from: 'player_change_requests.team_id',
+          from: 'player_change_requests.teamId',
           to: 'teams.id',
         },
       },
@@ -55,15 +59,23 @@ export class PlayerChangeRequest extends Model {
         relation: Model.BelongsToOneRelation,
         modelClass: Player,
         join: {
-          from: 'player_change_requests.player_id',
+          from: 'player_change_requests.playerId',
           to: 'players.id',
+        },
+      },
+      staff: {
+        relation: Model.BelongsToOneRelation,
+        modelClass: TeamTechnicalStaff,
+        join: {
+          from: 'player_change_requests.staffId',
+          to: 'team_technical_staff.id',
         },
       },
       requestedByUser: {
         relation: Model.BelongsToOneRelation,
         modelClass: User,
         join: {
-          from: 'player_change_requests.requested_by_user_id',
+          from: 'player_change_requests.requestedByUserId',
           to: 'users.id',
         },
       },
@@ -71,7 +83,7 @@ export class PlayerChangeRequest extends Model {
         relation: Model.BelongsToOneRelation,
         modelClass: User,
         join: {
-          from: 'player_change_requests.decided_by_user_id',
+          from: 'player_change_requests.decidedByUserId',
           to: 'users.id',
         },
       },

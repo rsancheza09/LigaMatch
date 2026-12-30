@@ -45,6 +45,8 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from '@shared/navegacion';
 
 import { AppBar } from '@components/AppBar';
+import { EditTeamButton, PeopleList, TeamSchedule } from '@components/Gestion';
+import { addTeamManager, removeTeamManager } from '@shared/api/administracion';
 import {
   addPlayer,
   addTeamVenue,
@@ -53,6 +55,7 @@ import {
   extractPlayerFromDocument,
   getTeam,
   listTeamPlayerChangeRequests,
+  quedoPendiente,
   removePlayer,
   removeTeamVenue,
   removeTechnicalStaff,
@@ -365,7 +368,7 @@ export const TeamDetailPage = (props: TeamDetailPageProps = {}) => {
         const res = await uploadPlayerFile(id, 'photo', b64, staffPhotoFile.name, staffPhotoFile.type);
         photoUrl = res.url;
       }
-      await addTechnicalStaff(id, {
+      const result = await addTechnicalStaff(id, {
         fullName: staffFullName.trim(),
         idDocumentNumber: staffIdNumber.trim(),
         type: staffType,
@@ -378,6 +381,7 @@ export const TeamDetailPage = (props: TeamDetailPageProps = {}) => {
       setStaffType('coach');
       setStaffCoachLicense('');
       setStaffPhotoFile(null);
+      if (quedoPendiente(result)) setSuccessMessage(t('team.detail.playerRequestPending'));
       loadTeam();
     } catch (err) {
       setStaffError(err instanceof Error ? err.message : 'Error');
@@ -401,7 +405,7 @@ export const TeamDetailPage = (props: TeamDetailPageProps = {}) => {
     setEditStaffSubmitting(true);
     setEditStaffError('');
     try {
-      await updateTechnicalStaff(id, editingStaff.id, {
+      const result = await updateTechnicalStaff(id, editingStaff.id, {
         fullName: editStaffFullName.trim(),
         idDocumentNumber: editStaffIdNumber.trim(),
         type: editStaffType,
@@ -409,6 +413,7 @@ export const TeamDetailPage = (props: TeamDetailPageProps = {}) => {
       });
       setEditStaffOpen(false);
       setEditingStaff(null);
+      if (quedoPendiente(result)) setSuccessMessage(t('team.detail.playerRequestPending'));
       loadTeam();
     } catch (err) {
       setEditStaffError(err instanceof Error ? err.message : 'Error');
@@ -420,7 +425,8 @@ export const TeamDetailPage = (props: TeamDetailPageProps = {}) => {
   const handleRemoveStaff = async (staffId: string) => {
     if (!id) return;
     try {
-      await removeTechnicalStaff(id, staffId);
+      const result = await removeTechnicalStaff(id, staffId);
+      if (quedoPendiente(result)) setSuccessMessage(t('team.detail.playerRequestPending'));
       loadTeam();
     } catch {
       /* ignore */
@@ -654,9 +660,8 @@ export const TeamDetailPage = (props: TeamDetailPageProps = {}) => {
       setPlayerDocGuardianFile(null);
       if ('status' in result && result.status === 'pending') {
         setSuccessMessage(t('team.detail.playerRequestPending'));
-      } else {
-        loadTeam();
       }
+      loadTeam();
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error';
       if (message === 'BIRTH_YEAR_TOO_OLD' && playerCategoryId) {
@@ -678,7 +683,8 @@ export const TeamDetailPage = (props: TeamDetailPageProps = {}) => {
     if (!id || !tournamentAgeCategoryId) return;
     setCategoryUpdating(playerId);
     try {
-      await setPlayerCategoryForTournament(id, playerId, { tournamentId, tournamentAgeCategoryId });
+      const result = await setPlayerCategoryForTournament(id, playerId, { tournamentId, tournamentAgeCategoryId });
+      if (quedoPendiente(result)) setSuccessMessage(t('team.detail.playerRequestPending'));
       loadTeam();
     } catch {
       /* ignore */
@@ -698,9 +704,8 @@ export const TeamDetailPage = (props: TeamDetailPageProps = {}) => {
       setDeleteConfirmPlayer(null);
       if (result && 'status' in result && result.status === 'pending') {
         setSuccessMessage(t('team.detail.playerRequestPending'));
-      } else {
-        loadTeam();
       }
+      loadTeam();
     } catch {
       /* ignore */
     } finally {
@@ -788,12 +793,12 @@ export const TeamDetailPage = (props: TeamDetailPageProps = {}) => {
                   <GroupsIcon sx={{ fontSize: 32, color: 'action.active' }} />
                 </Box>
               )}
-              <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+              <Box sx={{ flex: 1, minWidth: 180, display: 'flex', alignItems: 'flex-start', gap: 1 }}>
                 <Box sx={{ minWidth: 0 }}>
                   <Typography variant="h6" fontWeight={600}>
                     {team.name}
                   </Typography>
-                  {team.owner && (
+                  {team.owner && !team.managers && (
                     <Typography variant="body2" color="text.secondary">
                       {t('team.detail.owner')}: {team.owner.name ? `${team.owner.name} (${team.owner.email})` : team.owner.email}
                     </Typography>
@@ -807,6 +812,26 @@ export const TeamDetailPage = (props: TeamDetailPageProps = {}) => {
                   </Tooltip>
                 )}
               </Box>
+              <EditTeamButton team={team} onSaved={loadTeam} />
+              {team.managers && (
+                <Box sx={{ width: '100%' }}>
+                  <PeopleList
+                    titulo={t('staff.managers')}
+                    vacio={t('staff.noManagers')}
+                    personas={team.managers}
+                    {...(team.isTournamentAdmin && {
+                      onAdd: async (email: string) => {
+                        await addTeamManager(team.id, email);
+                        loadTeam();
+                      },
+                      onRemove: async (userId: string) => {
+                        await removeTeamManager(team.id, userId);
+                        loadTeam();
+                      },
+                    })}
+                  />
+                </Box>
+              )}
             </Paper>
             {team.tournament?.id && (
               <Paper
@@ -916,6 +941,9 @@ export const TeamDetailPage = (props: TeamDetailPageProps = {}) => {
                 )}
               </Alert>
             )}
+            <Box sx={{ mb: 3 }}>
+              <TeamSchedule teamId={team.id} venues={venues} esAdmin={!!team.isTournamentAdmin} />
+            </Box>
             <Paper elevation={0} sx={{ p: 3, mb: 3, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, flexWrap: 'wrap', gap: 1 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>

@@ -193,16 +193,19 @@ export async function saveUploadedFileFromBase64(
   return { url: relativeUrl, fileName: filename, mimeType };
 }
 
-/** Upload tournament logo or background image to Cloudinary; returns URL. */
+/** Sube el logo o fondo de un torneo, o el logo de un equipo; devuelve su URL pública. */
 export async function uploadTournamentImage(
   dataUrlOrBase64: string,
   kind: 'logo' | 'background',
-  tournamentId: string
+  ownerId: string,
+  owner: 'tournaments' | 'teams' = 'tournaments'
 ): Promise<string> {
-  const folder = `tournaments/${tournamentId}`;
+  const folder = `${owner}/${ownerId}`;
   const publicId = kind === 'logo' ? 'logo' : 'bg';
   if (CLOUDINARY_URL) return uploadImageToCloudinary(dataUrlOrBase64, folder, publicId);
   if (!isSupabaseStorageConfigured()) {
+    // En desarrollo no hace falta Supabase: la imagen queda guardada en la misma columna.
+    if (process.env.NODE_ENV !== 'production' && dataUrlOrBase64.startsWith('data:image/')) return dataUrlOrBase64;
     throw new Error('Configure CLOUDINARY_URL o Supabase Storage (SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY) para subir imágenes del torneo.');
   }
   const mime = /^data:([^;]+);base64,/.exec(dataUrlOrBase64)?.[1] ?? 'image/png';

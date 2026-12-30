@@ -7,12 +7,16 @@ import Hapi from '@hapi/hapi';
 import HapiSwagger from 'hapi-swagger';
 import { authPlugin } from './auth/authPlugin';
 import { authRoutes } from './auth/authRoutes';
+import { demoRoutes } from './demo/demoRoutes';
 import { healthRoutes } from './health/healthRoutes';
 import { swaggerOptions } from './swagger/swaggerConfig';
 import { matchRoutes } from './matches/matchRoutes';
 import { messageRoutes } from './messages/messageRoutes';
 import { notificationRoutes } from './notifications/notificationRoutes';
+import { sanctionRoutes } from './sanctions/sanctionRoutes';
+import { scheduleRoutes } from './schedule/scheduleRoutes';
 import { teamRoutes } from './teams/teamRoutes';
+import { staffRoutes } from './tournaments/staffRoutes';
 import { tournamentRoutes } from './tournaments/tournamentRoutes';
 import { userRoutes } from './users/userRoutes';
 
@@ -38,7 +42,11 @@ export const crearServidor = async (): Promise<Hapi.Server> => {
     tournamentRoutes,
     teamRoutes,
     matchRoutes,
+    staffRoutes,
+    sanctionRoutes,
+    scheduleRoutes,
     userRoutes,
+    demoRoutes,
     notificationRoutes,
     messageRoutes,
   ];

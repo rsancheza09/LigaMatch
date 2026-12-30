@@ -14,10 +14,12 @@ import {
   TournamentBroadcast,
   TournamentAgeCategory,
   TournamentGroup,
+  TournamentReferee,
   TournamentTeam,
   User,
 } from '../models';
-import { MOSTRAR_FUTSAL } from '../../web/constants/funciones';
+import { MOSTRAR_FUTSAL, MOSTRAR_PLANES } from '../../web/constants/funciones';
+import { ensureTournamentAdmin, esSuperAdmin, hasTournamentAccess, isTournamentAdmin as esAdminDeTorneo } from '../utils/permisos';
 import { requireRole } from '../utils/requireRole';
 import { sendBroadcastMessage } from '../services/emailService';
 import { uploadTournamentImage } from '../services/uploadService';
@@ -38,6 +40,8 @@ const PLANES_PRO = ['pro', 'fullPro'];
 async function marcarPro<T extends { createdBy?: string | null; logoUrl?: string | null; publicPageColors?: unknown }>(
   torneos: T[],
 ): Promise<Array<T & { isPro: boolean }>> {
+  // Sin planes a la venta, todos los torneos tienen todas las funciones.
+  if (!MOSTRAR_PLANES) return torneos.map((t) => ({ ...t, isPro: true }));
   const creadores = [...new Set(torneos.map((t) => t.createdBy).filter((id): id is string => !!id))];
   const usuariosPro = creadores.length
     ? new Set(
@@ -80,6 +84,7 @@ type TournamentPayload = {
   ageCategories?: Array<{ name: string; minBirthYear: number; maxBirthYear: number }>;
   standingsOrder?: string[] | null;
   logoUrl?: string | null;
+  isPublic?: boolean;
   publicPageColors?: { primary?: string; secondary?: string } | null;
 };
 
@@ -94,11 +99,12 @@ const list = async (request: Request) => {
 
   if (userId) {
     const adminTournamentIds = (await TournamentAdmin.query().where({ userId }).select('tournamentId')).map((a) => a.tournamentId);
+    const refereeTournamentIds = (await TournamentReferee.query().where({ userId }).select('tournamentId')).map((r) => r.tournamentId);
     const teamIds = (await TeamMember.query().where({ userId }).select('teamId')).map((m) => m.teamId);
     const teamTournamentIds = teamIds.length > 0
       ? (await TournamentTeam.query().whereIn('teamId', teamIds).select('tournamentId')).map((tt) => tt.tournamentId)
       : [];
-    const accessibleIds = [...new Set([...adminTournamentIds, ...teamTournamentIds])];
+    const accessibleIds = [...new Set([...adminTournamentIds, ...refereeTournamentIds, ...teamTournamentIds])];
     query = query.where((qb) => {
       qb.where((q) => {
         q.where('isPublic', true).andWhere('status', 'active');
@@ -132,9 +138,9 @@ const list = async (request: Request) => {
 
 const listAdminTournaments = async (request: Request) => {
   const { userId } = request.auth.credentials as { userId: string };
-  const adminTournamentIds = (
-    await TournamentAdmin.query().where({ userId }).select('tournamentId')
-  ).map((a) => a.tournamentId);
+  const adminTournamentIds = (await esSuperAdmin(userId))
+    ? (await Tournament.query().select('id')).map((t) => t.id)
+    : (await TournamentAdmin.query().where({ userId }).select('tournamentId')).map((a) => a.tournamentId);
 
   if (adminTournamentIds.length === 0) return [];
 
@@ -195,6 +201,7 @@ const create = async (request: Request, h: ResponseToolkit) => {
     location: payload.location ?? undefined,
     isSingleVenue: payload.isSingleVenue ?? false,
     venueName: payload.isSingleVenue && payload.venueName ? payload.venueName : null,
+    isPublic: payload.isPublic ?? false,
   };
   const tournament = await Tournament.query().insert(insertData);
 
@@ -219,19 +226,6 @@ const create = async (request: Request, h: ResponseToolkit) => {
     .withGraphFetched('ageCategories');
   return h.response(created).code(201);
 };
-
-async function hasTournamentAccess(userId: string | undefined, tournamentId: string): Promise<boolean> {
-  if (!userId) return false;
-  const isAdmin = await TournamentAdmin.query().findOne({ userId, tournamentId });
-  if (isAdmin) return true;
-  const teamIds = (await TournamentTeam.query().where({ tournamentId }).select('teamId')).map((tt) => tt.teamId);
-  if (teamIds.length === 0) return false;
-  const member = await TeamMember.query()
-    .whereIn('teamId', teamIds)
-    .where({ userId })
-    .first();
-  return !!member;
-}
 
 const getBySlugOrId = async (request: Request) => {
   const { slugOrId } = request.params as { slugOrId: string };
@@ -263,14 +257,7 @@ const getBySlugOrId = async (request: Request) => {
     if (!hasAccess) throw createNotFound(request, 'errors.tournamentNotFound');
   }
 
-  let isTournamentAdmin = false;
-  if (userId) {
-    const admin = await TournamentAdmin.query().findOne({
-      userId,
-      tournamentId: tournament.id,
-    });
-    isTournamentAdmin = !!admin;
-  }
+  const isTournamentAdmin = !!userId && (await esAdminDeTorneo(userId, tournament.id));
 
   const tournamentTeams = await TournamentTeam.query()
     .where({ tournamentId: tournament.id })
@@ -285,13 +272,6 @@ const getBySlugOrId = async (request: Request) => {
   const [conPro] = await marcarPro([tournament.toJSON()]);
   return { ...conPro, teams, isTournamentAdmin };
 };
-
-async function ensureTournamentAdmin(userId: string, tournamentId: string): Promise<void> {
-  const admin = await TournamentAdmin.query().findOne({ userId, tournamentId });
-  if (!admin) {
-    throw createForbidden(undefined, 'errors.mustBeTournamentAdmin');
-  }
-}
 
 const getStandings = async (request: Request) => {
   const credentials = request.auth?.credentials as { userId?: string } | undefined;
@@ -461,6 +441,7 @@ const update = async (request: Request) => {
         ? null
         : (JSON.stringify(Array.isArray(payload.standingsOrder) ? payload.standingsOrder : []) as unknown as string[]);
   }
+  if (payload.isPublic !== undefined) updateData.isPublic = payload.isPublic;
   if (payload.logoUrl !== undefined) updateData.logoUrl = payload.logoUrl || null;
   if (payload.publicPageColors !== undefined) updateData.publicPageColors = payload.publicPageColors || null;
 
@@ -560,8 +541,7 @@ const broadcastMessage = async (request: Request, h: ResponseToolkit) => {
   const tournamentId = request.params.id as string;
   const { teamIds: teamIdsPayload, body } = request.payload as { teamIds?: string[]; body: string };
 
-  const admin = await TournamentAdmin.query().findOne({ tournamentId, userId });
-  if (!admin) throw createForbidden(request, 'errors.onlyTournamentAdminsSendBroadcast');
+  if (!(await esAdminDeTorneo(userId, tournamentId))) throw createForbidden(request, 'errors.onlyTournamentAdminsSendBroadcast');
 
   const tournament = await Tournament.query().findById(tournamentId).select('id', 'name');
   if (!tournament) throw createNotFound(request, 'errors.tournamentNotFound');
@@ -637,8 +617,7 @@ const listBroadcasts = async (request: Request) => {
   const { userId } = request.auth!.credentials as { userId: string };
   const tournamentId = request.params.id as string;
 
-  const admin = await TournamentAdmin.query().findOne({ tournamentId, userId });
-  if (!admin) throw createForbidden(request, 'errors.onlyTournamentAdminsListBroadcast');
+  if (!(await esAdminDeTorneo(userId, tournamentId))) throw createForbidden(request, 'errors.onlyTournamentAdminsListBroadcast');
 
   const broadcasts = await TournamentBroadcast.query()
     .where({ tournamentId })
@@ -670,13 +649,12 @@ const deleteBroadcast = async (request: Request, h: ResponseToolkit) => {
   const { userId } = request.auth!.credentials as { userId: string };
   const { id: tournamentId, broadcastId } = request.params as { id: string; broadcastId: string };
 
-  const admin = await TournamentAdmin.query().findOne({ tournamentId, userId });
-  if (!admin) throw createForbidden(request, 'errors.onlyTournamentAdminsDeleteBroadcast');
+  if (!(await esAdminDeTorneo(userId, tournamentId))) throw createForbidden(request, 'errors.onlyTournamentAdminsDeleteBroadcast');
 
   const broadcast = await TournamentBroadcast.query().findOne({ id: broadcastId, tournamentId });
   if (!broadcast) throw createNotFound(request, 'errors.broadcastNotFound');
 
-  if (broadcast.senderId !== userId) {
+  if (broadcast.senderId !== userId && !(await esSuperAdmin(userId))) {
     throw createForbidden(request, 'errors.onlySenderCanDeleteBroadcast');
   }
 
@@ -871,7 +849,7 @@ export const tournamentRoutes: Plugin<void> = {
               mimeType: Joi.string().max(128).optional(),
             }),
           },
-          payload: { maxBytes: 2 * 1024 * 1024 },
+          payload: { maxBytes: 5 * 1024 * 1024 },
         },
         handler: uploadTournamentLogo,
       },
@@ -890,7 +868,7 @@ export const tournamentRoutes: Plugin<void> = {
               mimeType: Joi.string().max(128).optional(),
             }),
           },
-          payload: { maxBytes: 2 * 1024 * 1024 },
+          payload: { maxBytes: 5 * 1024 * 1024 },
         },
         handler: uploadTournamentBackground,
       },

@@ -40,7 +40,13 @@
         "price": "0",
         "priceUnit": "/mo",
         "perTournament": "Per tournament",
-        "features": ["2 active tournaments", "8 teams per tournament", "Automatic schedule", "Standings table", "Manual results"],
+        "features": [
+          "2 active tournaments",
+          "8 teams per tournament",
+          "Automatic schedule",
+          "Standings table",
+          "Manual results"
+        ],
         "cta": "Get started free"
       },
       "pro": {
@@ -48,7 +54,13 @@
         "price": "4.99",
         "priceUnit": "/mo",
         "perTournament": "Per tournament",
-        "features": ["Up to 32 teams per tournament", "Online registration and payments", "Advanced statistics", "No LigaMatch branding", "Email support"],
+        "features": [
+          "Up to 32 teams per tournament",
+          "Online registration and payments",
+          "Advanced statistics",
+          "No LigaMatch branding",
+          "Email support"
+        ],
         "cta": "Choose Pro",
         "popular": "Popular"
       },
@@ -57,7 +69,13 @@
         "price": "19.99",
         "priceUnit": "/mo",
         "allTournaments": "All your tournaments",
-        "features": ["Unlimited tournaments", "Up to 64 teams per tournament", "API and integrations", "Reports and analytics", "Priority support"],
+        "features": [
+          "Unlimited tournaments",
+          "Up to 64 teams per tournament",
+          "API and integrations",
+          "Reports and analytics",
+          "Priority support"
+        ],
         "cta": "Choose Full Pro"
       },
       "crcEquivalent": "₡ {{amount}}/mo",
@@ -120,7 +138,7 @@
     "noTeamsInTournament": "No teams registered.",
     "noTeamsMatchFilters": "No teams or tournaments match your search or filters.",
     "manageTournament": "Manage tournament",
-    "emptyTeams": "You have no teams. If an administrator invited you, check your email.",
+    "emptyTeams": "You have no teams assigned yet.",
     "emptyTournaments": "You don't manage any tournaments.",
     "selectTeam": "Select a team",
     "backToTeamList": "Back to team list",
@@ -427,10 +445,7 @@
   },
   "auth": {
     "register": {
-      "title": "User registration",
       "back": "Back",
-      "description": "Create an account to continue creating your tournament.",
-      "email": "Email",
       "password": "Password",
       "confirmPassword": "Confirm password",
       "passwordMismatch": "Passwords do not match",
@@ -441,19 +456,12 @@
       "passwordNumber": "At least one number",
       "passwordSpecial": "At least one special character (!@#$%^&*...)",
       "showPassword": "Show password",
-      "hidePassword": "Hide password",
-      "recaptchaRequired": "You must complete the reCAPTCHA verification",
-      "submit": "Register",
-      "name": "Name (optional)",
-      "submitting": "Registering...",
-      "error": "Registration failed. Please try again.",
-      "haveAccount": "Already have an account?",
-      "loginLink": "Sign in"
+      "hidePassword": "Hide password"
     },
     "login": {
       "title": "Sign in",
       "back": "Back",
-      "description": "Sign in to create and manage tournaments.",
+      "description": "Sign in with the account you were given.",
       "email": "Email",
       "password": "Password",
       "showPassword": "Show password",
@@ -462,8 +470,7 @@
       "submitting": "Signing in...",
       "error": "Invalid email or password.",
       "errorRequired": "Email and password are required.",
-      "noAccount": "Don't have an account?",
-      "registerLink": "Register",
+      "noAccount": "No account? Ask the tournament administrator for one.",
       "forgotPasswordLink": "Forgot your password?"
     },
     "forgotPassword": {
@@ -507,36 +514,34 @@
       "success": "Profile updated.",
       "error": "Failed to save. Please try again.",
       "changePassword": "Change password",
-      "changePasswordDesc": "Use \"Forgot your password?\" on the sign-in screen to reset your password by email.",
       "participatingTournaments": "Tournaments I'm in",
       "participatingTournamentsDesc": "Tournaments where you have at least one team registered.",
       "participatingEmpty": "You're not in any tournament yet.",
       "teamLabel": "Team",
-      "viewTournament": "View tournament"
+      "viewTournament": "View tournament",
+      "currentPassword": "Current password",
+      "passwordChanged": "Password updated."
     },
     "logout": "Log out"
   },
   "team": {
-    "invite": {
-      "registerDescription": "You have been invited to manage the team {{team}} in {{tournament}}. Create your account to get access.",
-      "emailLocked": "Email is fixed from invitation"
-    },
     "add": {
       "title": "Add team",
       "name": "Team name",
       "description": "Description",
-      "ownerEmail": "Owner email (invitation will be sent)",
-      "submit": "Create and invite",
+      "ownerEmail": "Manager email (optional)",
+      "submit": "Create team",
       "submitting": "Creating...",
       "error": "Failed to create team.",
-      "success": "Team created. Invitation sent to owner.",
+      "success": "Team created.",
       "createNew": "Create new team",
       "addExisting": "Add existing team",
       "selectExisting": "Select team from another tournament",
       "noAvailableTeams": "No teams available from other tournaments with the same sport.",
       "loadingAvailable": "Loading available teams...",
       "addExistingSubmitting": "Adding...",
-      "addExistingSubmit": "Add team"
+      "addExistingSubmit": "Add team",
+      "ownerEmailHelp": "It must be an existing account. You can also assign it later."
     },
     "createPage": {
       "title": "Create team",
@@ -555,13 +560,10 @@
       "noTournaments": "You don't manage any tournaments. Create one first.",
       "goCreateTournament": "Create tournament",
       "openCreatePage": "Create team (full page)",
-      "onlyTournamentAdminCanCreate": "Only tournament administrators can register new teams. If an administrator invited you by email, the team was already created with your email.",
+      "onlyTournamentAdminCanCreate": "Only tournament admins can create teams.",
       "manageYourTeams": "Manage my teams",
-      "invitedUserHelp": "If a tournament administrator invited you by email, check your inbox (and spam) and use the invitation link to register or accept. The email must be the one you use as team owner.",
-      "onlyByInvite": "Teams can only be created by a tournament administrator. If you were invited, use the link in the email to register.",
       "firstTeamAligned": "The first team must meet the selected tournament's requirements (sport, age categories if applicable).",
-      "success": "Team created. Invitation sent to the owner.",
-      "inviteCopied": "Invitation link copied.",
+      "success": "Team created.",
       "error": "Failed to create team. Please try again."
     },
     "detail": {
@@ -729,9 +731,9 @@
     "editDisabledPending": "You cannot edit while there are changes pending approval."
   },
   "playerChangeRequests": {
-    "title": "Player change requests",
+    "title": "Team requests",
     "empty": "No pending requests.",
-    "help": "Player data is not updated until you approve or reject the request. Below you see the changes the team owner is requesting (current → requested) so you can decide.",
+    "help": "Player and technical staff changes apply once you approve them.",
     "requestDate": "Request date",
     "approve": "Approve",
     "reject": "Reject",
@@ -796,5 +798,154 @@
     "sentToCount": "Sent to {{count}} recipients",
     "deleteBroadcast": "Delete message to teams",
     "deleteBroadcastConfirm": "Delete this message sent to teams? It will be removed from history; recipients already received it."
+  },
+  "gestion": {
+    "error": "Could not save. Try again.",
+    "cancel": "Cancel",
+    "save": "Save",
+    "public": "Public",
+    "private": "Private",
+    "tournamentPublic": "Public tournament",
+    "tournamentPrivate": "Private tournament",
+    "tournamentPublicHelp": "Anyone can see the tournament page.",
+    "tournamentPrivateHelp": "Only its admins, its team managers and referees can see it.",
+    "logoAndVisibility": "Logo and visibility",
+    "logoFailed": "The tournament was created, but the logo could not be uploaded. You can upload it from the tournament.",
+    "logo": "Tournament logo",
+    "changeLogo": "Change logo",
+    "uploadLogo": "Upload logo",
+    "removeLogo": "Remove logo",
+    "editTeam": "Edit team"
+  },
+  "viewAs": {
+    "title": "View as",
+    "help": "Use LigaMatch the way each profile sees it, without another password. It lasts up to one hour and you can go back at any time.",
+    "empty": "There are no active accounts with this profile. Create one in Users.",
+    "banner": "You are viewing as {{name}}",
+    "realChanges": "The changes you make are really saved.",
+    "back": "Back to Super Admin",
+    "demoTitle": "Test data",
+    "demoMissing": "Create a private tournament with made-up teams, players, matches and requests, and one account for each profile. It does not touch your tournaments.",
+    "demoReady": "Enter the test tournament with any profile:",
+    "demoCreate": "Create test data",
+    "demoReset": "Reset",
+    "demoDelete": "Delete test data",
+    "demoResetConfirm": "Changes made in the test tournament are lost and it is created again.",
+    "demoDeleteConfirm": "The test tournament and its three accounts are deleted.",
+    "others": "Other accounts"
+  },
+  "sanctions": {
+    "title": "Team sanctions",
+    "help": "Public ones are seen by anyone signed in who can see the tournament. Private ones are only seen by admins and the manager of the sanctioned team. Signed-out visitors see none.",
+    "add": "Add sanction",
+    "edit": "Edit sanction",
+    "delete": "Delete sanction",
+    "deleteConfirm": "Delete the sanction for {{team}}?",
+    "empty": "There are no sanctions.",
+    "date": "Date",
+    "team": "Team",
+    "reason": "Reason",
+    "amount": "Fine",
+    "amountOptional": "Fine in colones (optional)",
+    "visibility": "Visibility",
+    "public": "Public",
+    "private": "Private",
+    "publicHelp": "Anyone signed in who can see the tournament will see it.",
+    "privateHelp": "Only admins and the team manager will see it."
+  },
+  "staff": {
+    "title": "Admins and referees",
+    "help": "To add someone, use the email of an account already created by the Super Admin.",
+    "admins": "Admins",
+    "noAdmins": "This tournament has no admins yet.",
+    "referees": "Referees",
+    "noReferees": "No referees assigned yet.",
+    "managers": "Team managers",
+    "noManagers": "This team has no manager yet.",
+    "email": "Account email",
+    "add": "Add",
+    "request": {
+      "add": "Add to technical staff",
+      "edit": "Edit technical staff",
+      "delete": "Remove from technical staff"
+    }
+  },
+  "schedule": {
+    "adminTitle": "Scheduling by round",
+    "adminHelp": "The home team manager sets date and time until the deadline of each round. Changes to a match that already has a date wait for your approval.",
+    "requests": "Changes to approve",
+    "noRequests": "No pending changes.",
+    "round": "Round {{round}}",
+    "roundColumn": "Round",
+    "reasonLabel": "Reason: {{reason}}",
+    "deadlines": "Scheduling deadlines",
+    "noRounds": "Generate the schedule to set deadlines.",
+    "unscheduled": "Without date",
+    "ofTotal": "{{count}} of {{total}}",
+    "deadline": "Deadline date and time",
+    "deadlineOf": "Deadline for round {{round}}",
+    "teamTitle": "Match scheduling",
+    "teamHelp": "You schedule the matches your team plays at home. If the match already has a date, the admin approves the change.",
+    "noMatches": "This team has no matches yet.",
+    "noDate": "No date",
+    "deadlinePassed": "The deadline passed on {{date}}",
+    "deadlineUntil": "You can schedule until {{date}}",
+    "pendingChange": "Change requested for {{date}}, awaiting approval",
+    "schedule": "Schedule",
+    "change": "Change date",
+    "requestChange": "Request change",
+    "requestSent": "Request sent. The admin must approve it.",
+    "saved": "Match scheduled.",
+    "needsApproval": "This match already has a date: the change applies once the admin approves it.",
+    "dateTime": "Date and time",
+    "venue": "Venue",
+    "noVenue": "No venue",
+    "reason": "Reason for the change",
+    "sendRequest": "Send request",
+    "pages": "Schedule pages",
+    "previous": "Previous",
+    "next": "Next",
+    "roundRange": "Rounds {{from}} to {{to}} of {{total}}",
+    "roundLast": "Round {{from}} of {{total}}"
+  },
+  "referee": {
+    "title": "My matches",
+    "help": "Matches assigned to you as referee.",
+    "empty": "You have no assigned matches yet.",
+    "label": "Referee",
+    "none": "Unassigned"
+  },
+  "users": {
+    "title": "Users",
+    "help": "Create accounts and choose each person's profile. Nobody can sign up on their own.",
+    "create": "Create user",
+    "edit": "Edit",
+    "credentials": "Account created. Send these details to the person; the password will not be shown again.",
+    "search": "Search by name or email",
+    "user": "User",
+    "profiles": "Profiles",
+    "assigned": "Tournaments and teams",
+    "inactive": "Disabled",
+    "enable": "Enable",
+    "disable": "Disable",
+    "email": "Email",
+    "name": "Name",
+    "password": "Password",
+    "newPassword": "New password (optional)",
+    "passwordHelp": "The person can change it in My profile.",
+    "passwordRules": "At least 8 characters, with uppercase, lowercase, number and symbol.",
+    "generate": "Generate",
+    "superAdminNote": "Super Admin: can already do everything.",
+    "role": {
+      "system_admin": "Super Admin",
+      "tournament_admin": "Admin",
+      "team_admin": "Team Manager",
+      "referee": "Referee"
+    },
+    "assign": {
+      "tournament_admin": "Tournaments they manage",
+      "team_admin": "Teams they manage",
+      "referee": "Tournaments they referee"
+    }
   }
 }

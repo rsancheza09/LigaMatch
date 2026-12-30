@@ -58,6 +58,9 @@ import { AppBar } from '@components/AppBar';
 import { CreateTeamPage } from '@components/CreateTeamPage';
 import { CreateTournamentPage } from '@components/CreateTournamentPage';
 import { MOSTRAR_FUTSAL } from '@shared/constants/funciones';
+import { RefereeMatches, UsersSection } from '@components/Gestion';
+import ManageAccountsIcon from '@mui/icons-material/ManageAccounts';
+import SportsIcon from '@mui/icons-material/Sports';
 import { MyTournamentsPage } from '@components/MyTournamentsPage';
 import { ProfilePage } from '@components/ProfilePage';
 import { TeamDetailPage } from '@components/TeamDetailPage';
@@ -122,6 +125,8 @@ type DashboardSection =
   | 'createTeam'
   | 'exploreSoccer'
   | 'exploreFutsal'
+  | 'users'
+  | 'referee'
   | 'profile';
 
 const SIDEBAR_WIDTH = 280;
@@ -443,11 +448,18 @@ export const DashboardPage = () => {
       .filter(({ teams }) => teams.length > 0 || !q);
   }, [myTournaments, tournamentsWithTeams, teamsByTournamentSearch, teamsByTournamentFilterSport]);
 
+  // Cada perfil ve solo sus secciones. El Super Admin administra todos los torneos.
+  const administraTorneos = puedeCrearTorneos || myTournaments.length > 0;
+  const esArbitro = !!user?.roles?.includes('referee');
   const navState = location.state as { section?: string; selectedTeamId?: string } | null;
   const isTeamsViewFromNav = navState?.section === 'teams' && !!navState?.selectedTeamId;
   // El historial del navegador puede traer una sección que ya no está disponible
   const seccionOculta =
-    (section === 'createTournament' && !puedeCrearTorneos) || (section === 'exploreFutsal' && !MOSTRAR_FUTSAL);
+    (['createTournament', 'users'].includes(section) && !puedeCrearTorneos) ||
+    (section === 'createTeam' && !loadingTournaments && !administraTorneos) ||
+    (section === 'referee' && !esArbitro) ||
+    (section === 'messages' && !!user?.viewingAs) ||
+    (section === 'exploreFutsal' && !MOSTRAR_FUTSAL);
   const effectiveSection = isTeamsViewFromNav ? 'teams' : seccionOculta ? 'overview' : section;
   const effectiveSelectedTeamId = isTeamsViewFromNav && navState?.selectedTeamId ? navState.selectedTeamId : selectedTeamId;
 
@@ -463,14 +475,16 @@ export const DashboardPage = () => {
   const sections: { id: DashboardSection; label: string; icon: React.ReactNode }[] = [
     { id: 'overview', label: t('dashboard.overview'), icon: <DashboardIcon /> },
     ...(myTeams.length > 0 ? [{ id: 'teams' as const, label: t('dashboard.myTeams'), icon: <GroupsIcon /> }] : []),
-    { id: 'tournaments', label: t('dashboard.myTournaments'), icon: <EmojiEventsIcon /> },
+    ...(esArbitro ? [{ id: 'referee' as const, label: t('referee.title'), icon: <SportsIcon /> }] : []),
+    ...(administraTorneos ? [{ id: 'tournaments' as const, label: t('dashboard.myTournaments'), icon: <EmojiEventsIcon /> }] : []),
     ...(myTournaments.length > 0 ? [{ id: 'teamsByTournament' as const, label: t('dashboard.teamsByTournament'), icon: <GroupsIcon /> }] : []),
-    { id: 'players', label: t('dashboard.playersSection'), icon: <PeopleIcon /> },
-    { id: 'messages', label: t('dashboard.messages'), icon: <MailIcon /> },
+    ...(playersSectionTournaments.length > 0 ? [{ id: 'players' as const, label: t('dashboard.playersSection'), icon: <PeopleIcon /> }] : []),
+    ...(user?.viewingAs ? [] : [{ id: 'messages' as const, label: t('dashboard.messages'), icon: <MailIcon /> }]),
     ...(puedeCrearTorneos
-      ? [{ id: 'createTournament' as const, label: t('app.nav.createTournament'), icon: <AddCircleOutlineIcon /> }]
+      ? [{ id: 'users' as const, label: t('users.title'), icon: <ManageAccountsIcon /> },
+        { id: 'createTournament' as const, label: t('app.nav.createTournament'), icon: <AddCircleOutlineIcon /> }]
       : []),
-    { id: 'createTeam', label: t('app.nav.createTeam'), icon: <GroupsIcon /> },
+    ...(administraTorneos ? [{ id: 'createTeam' as const, label: t('app.nav.createTeam'), icon: <GroupsIcon /> }] : []),
     { id: 'exploreSoccer', label: t('app.nav.soccer'), icon: <SportsSoccerIcon /> },
     ...(MOSTRAR_FUTSAL ? [{ id: 'exploreFutsal' as const, label: t('app.nav.futsal'), icon: <ExploreIcon /> }] : []),
     { id: 'profile', label: t('auth.profile.title'), icon: <PersonIcon /> },
@@ -606,7 +620,7 @@ export const DashboardPage = () => {
                   {user?.name || user?.email ? `, ${user.name || user.email}` : ''}
                 </Typography>
                 <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-                  {t('dashboard.myTeamsDesc')} {t('dashboard.myTournamentsDesc')}
+                  {[myTeams.length > 0 && t('dashboard.myTeamsDesc'), administraTorneos && t('dashboard.myTournamentsDesc')].filter(Boolean).join(' ')}
                 </Typography>
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
                   {myTeams.length > 0 && (
@@ -631,6 +645,22 @@ export const DashboardPage = () => {
                       </CardContent>
                     </Card>
                   )}
+                  {esArbitro && (
+                    <Card
+                      variant="outlined"
+                      sx={{ minWidth: 200, cursor: 'pointer', '&:hover': { borderColor: 'primary.light', bgcolor: 'action.hover' } }}
+                      onClick={() => setSection('referee')}
+                    >
+                      <CardContent>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+                          <SportsIcon color="primary" />
+                          <Typography variant="h6">{t('referee.title')}</Typography>
+                        </Box>
+                        <Typography variant="body2" color="text.secondary">{t('referee.help')}</Typography>
+                      </CardContent>
+                    </Card>
+                  )}
+                  {administraTorneos && (
                   <Card
                     variant="outlined"
                     sx={{
@@ -651,6 +681,7 @@ export const DashboardPage = () => {
                       </Typography>
                     </CardContent>
                   </Card>
+                  )}
                   {puedeCrearTorneos && !loadingTournaments && myTournaments.length === 0 && (
                     <Card
                       variant="outlined"
@@ -1631,6 +1662,8 @@ export const DashboardPage = () => {
                 }}
               />
             )}
+            {effectiveSection === 'users' && <UsersSection />}
+            {effectiveSection === 'referee' && <RefereeMatches />}
             {effectiveSection === 'createTeam' && (
               <CreateTeamPage
                 embedded

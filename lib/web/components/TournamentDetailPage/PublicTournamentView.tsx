@@ -13,19 +13,26 @@ import {
   TableHead,
   TableRow,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
 import InfoIcon from '@mui/icons-material/Info';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import SportsSoccerIcon from '@mui/icons-material/SportsSoccer';
+import GavelIcon from '@mui/icons-material/Gavel';
 import WarningIcon from '@mui/icons-material/Warning';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSelector } from 'react-redux';
 import { useNavigate } from '@shared/navegacion';
 
 import { AppBar } from '@components/AppBar';
+import { MatchCards, ScorerCards, type Goleador } from './PublicMobileCards';
+import { SanctionsTable } from '@components/Gestion/SanctionsTable';
+import { listSanctions, type Sancion } from '@shared/api/administracion';
 import type { Match } from '@shared/api/matches';
+import type { RootState } from '@shared/store';
 import { getStatisticsForSport } from '@shared/constants/matchStatistics';
 import { esTorneoPro } from '@shared/api/tournaments';
 import type { StandingRow, StandingsByGroup, Tournament } from '@shared/api/tournaments';
@@ -33,6 +40,9 @@ import type { StandingRow, StandingsByGroup, Tournament } from '@shared/api/tour
 const logoUrl = '/ligamatch-logo.png';
 
 const defaultTeamLogoUrl = logoUrl;
+
+/** Secciones de la página, en el orden por defecto. */
+export const SECTION_IDS = ['standings', 'matches', 'topScorers', 'sanctions', 'cards'];
 
 const baseTheme = createTheme({
   palette: {
@@ -70,10 +80,19 @@ export function PublicTournamentView({
 }: PublicTournamentViewProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const esCelular = useMediaQuery(baseTheme.breakpoints.down('sm'));
   const [matchStatsPopover, setMatchStatsPopover] = useState<{ anchor: HTMLElement; match: Match } | null>(null);
 
+  const isLoggedIn = useSelector((state: RootState) => state.auth.isLoggedIn);
+  const [sanciones, setSanciones] = useState<Sancion[]>([]);
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    // La API ya deja fuera las sanciones privadas que esta persona no puede ver.
+    listSanctions(tournament.id).then(setSanciones).catch(() => setSanciones([]));
+  }, [tournament.id, isLoggedIn]);
+
   const topScorers = useMemo(() => {
-    const map = new Map<string, { playerName: string; teamName: string; goals: number }>();
+    const map = new Map<string, Goleador>();
     for (const m of matches) {
       const goals = (m.matchEvents ?? []).filter((e) => e.type === 'goal' && !e.ownGoal);
       for (const g of goals) {
@@ -83,7 +102,7 @@ export function PublicTournamentView({
         if (prev) {
           prev.goals += 1;
         } else {
-          map.set(key, { playerName: g.playerName ?? '-', teamName, goals: 1 });
+          map.set(key, { playerName: g.playerName ?? '-', teamName, teamLogoUrl: (g.teamSide === 'home' ? m.homeTeam : m.awayTeam)?.logoUrl, goals: 1 });
         }
       }
     }
@@ -118,9 +137,11 @@ export function PublicTournamentView({
   }, [matches]);
 
   const customColors = tournament.publicPageColors;
-  const sectionOrder = customColors?.sectionOrder?.length ? customColors.sectionOrder : ['matches', 'standings', 'topScorers', 'cards'];
-  const sectionVisibility = customColors?.sectionVisibility ?? { matches: true, standings: true, topScorers: true, cards: true };
-  const visibleSections = sectionOrder.filter((id) => sectionVisibility[id] !== false);
+  // Las secciones que no existían cuando se guardó el orden salen al final.
+  const sectionOrder = [...new Set([...(customColors?.sectionOrder ?? []), ...SECTION_IDS])];
+  const sectionVisibility = customColors?.sectionVisibility ?? {};
+  // Las sanciones no se mencionan a quien no inició sesión.
+  const visibleSections = sectionOrder.filter((id) => sectionVisibility[id] !== false && (id !== 'sanctions' || isLoggedIn));
   const isSoccerFutsal = tournament.sport === 'soccer' || tournament.sport === 'futsal';
   const tournamentIsPro = esTorneoPro(tournament);
   /** When not PRO, public page shows only tournament info (hero) and standings */
@@ -254,11 +275,18 @@ export function PublicTournamentView({
                         <Typography color="text.secondary">{t('tournament.matches.loading')}</Typography>
                       ) : matches.length === 0 ? (
                         <Typography color="text.secondary">{t('tournament.matches.noMatches')}</Typography>
+                      ) : esCelular ? (
+                        <MatchCards
+                          matches={matches}
+                          sedeUnica={tournament.isSingleVenue ? tournament.venueName : null}
+                          onStats={(anchor, match) => setMatchStatsPopover({ anchor, match })}
+                        />
                       ) : (
                         <TableContainer sx={{ overflowX: 'auto' }}>
                           <Table size="small" sx={{ minWidth: 400 }}>
                             <TableHead>
                               <TableRow>
+                                <TableCell sx={{ fontWeight: 600 }}>{t('schedule.roundColumn')}</TableCell>
                                 {matches.some((m) => m.group) && (
                                   <TableCell sx={{ fontWeight: 600 }}>{t('tournament.matches.group')}</TableCell>
                                 )}
@@ -271,6 +299,7 @@ export function PublicTournamentView({
                             <TableBody>
                               {matches.map((m) => (
                                 <TableRow key={m.id} hover>
+                                  <TableCell sx={{ color: 'text.secondary' }}>{m.round}</TableCell>
                                   {matches.some((x) => x.group) && (
                                     <TableCell sx={{ color: 'text.secondary' }}>{m.group?.name ?? '—'}</TableCell>
                                   )}
@@ -314,7 +343,7 @@ export function PublicTournamentView({
                                     </Box>
                                   </TableCell>
                                   <TableCell sx={{ color: 'text.secondary' }}>
-                                    {m.scheduledAt ? new Date(m.scheduledAt).toLocaleString() : '—'}
+                                    {m.scheduledAt ? new Date(m.scheduledAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '—'}
                                   </TableCell>
                                 </TableRow>
                               ))}
@@ -461,6 +490,21 @@ export function PublicTournamentView({
                   </Card>
                 );
               }
+              if (sectionId === 'sanctions') {
+                return (
+                  <Card key="sanctions" elevation={0} sx={{ mb: 4, borderRadius: 3, border: '1px solid', borderColor: 'divider' }}>
+                    <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+                        <GavelIcon sx={{ color: 'secondary.main', fontSize: 28 }} />
+                        <Typography variant="h6" fontWeight={600}>
+                          {t('sanctions.title')}
+                        </Typography>
+                      </Box>
+                      <SanctionsTable sanciones={sanciones} />
+                    </CardContent>
+                  </Card>
+                );
+              }
               if (sectionId === 'topScorers' && isSoccerFutsal) {
                 return (
                   <Card
@@ -477,6 +521,8 @@ export function PublicTournamentView({
                       </Box>
                       {topScorers.length === 0 ? (
                         <Typography color="text.secondary">{t('tournament.topScorers.empty')}</Typography>
+                      ) : esCelular ? (
+                        <ScorerCards goleadores={topScorers} />
                       ) : (
                         <TableContainer sx={{ overflowX: 'auto' }}>
                           <Table size="small" sx={{ minWidth: 280 }}>
@@ -581,10 +627,10 @@ export function PublicTournamentView({
                       {m.homeTeam?.name ?? '-'} vs {m.awayTeam?.name ?? '-'}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      {t('tournament.matches.scheduledAt')}: {m.scheduledAt ? new Date(m.scheduledAt).toLocaleString() : '—'}
+                      {t('tournament.matches.scheduledAt')}: {m.scheduledAt ? new Date(m.scheduledAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '—'}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      {t('tournament.matches.venue')}: {m.venue?.name ?? tournament.isSingleVenue ? (tournament.venueName ?? '—') : '—'}
+                      {t('tournament.matches.venue')}: {m.venue?.name ?? (tournament.isSingleVenue ? tournament.venueName : null) ?? '—'}
                     </Typography>
                     {m.homeScore != null && m.awayScore != null && (
                       <Typography variant="body2" fontWeight={600}>

@@ -42,6 +42,9 @@ export type Match = {
   suspendedMatchId?: string | null;
   venueId?: string | null;
   venue?: MatchVenue | null;
+  /** Solo lo reciben los administradores del torneo. */
+  refereeId?: string | null;
+  referee?: { id: string; name?: string | null } | null;
   scheduledAt: string | null;
   homeScore: number | null;
   awayScore: number | null;
@@ -117,6 +120,7 @@ export async function updateMatch(
     awayScore?: number | null;
     status?: 'scheduled' | 'played' | 'suspended' | 'cancelled';
     venueId?: string | null;
+    refereeId?: string | null;
     statistics?: Record<string, number> | null;
     matchEvents?: MatchEvent[] | null;
     matchExtraPoints?: { home?: number; away?: number } | null;

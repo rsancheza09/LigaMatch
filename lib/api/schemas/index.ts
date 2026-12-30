@@ -4,10 +4,9 @@ import Joi from 'joi';
 const emailSchema = () => Joi.string().email({ tlds: { allow: false } }).required();
 
 // Auth schemas
-export const authRegisterPayload = Joi.object({
-  email: emailSchema().description('User email'),
-  password: Joi.string().min(8).required().description('Password (min 8 chars, uppercase, lowercase, number, special)'),
-  name: Joi.string().max(255).optional().allow('').description('Display name'),
+export const authChangePasswordPayload = Joi.object({
+  currentPassword: Joi.string().required().description('Current password'),
+  newPassword: Joi.string().min(8).required().description('New password (min 8 chars, uppercase, lowercase, number, special)'),
 });
 
 export const authLoginPayload = Joi.object({
@@ -67,6 +66,7 @@ export const tournamentUpdatePayload = Joi.object({
   isSingleVenue: Joi.boolean().optional().description('When true, all matches use the tournament venue; team venues not required'),
   venueName: Joi.string().max(255).optional().allow('', null).description('Venue name when isSingleVenue is true'),
   ageCategories: Joi.array().items(ageCategorySchema).optional().description('Age categories (when categoryType is ages)'),
+  isPublic: Joi.boolean().optional().description('true = anyone can see it; false = only its members'),
   standingsOrder: Joi.array().items(Joi.string().uuid()).optional().allow(null).description('Manual order of team IDs for standings table'),
   logoUrl: Joi.string().optional().allow(null, '').description('Tournament logo: URL or base64 data URL (data:image/...)'),
   publicPageColors: Joi.object({
@@ -77,8 +77,8 @@ export const tournamentUpdatePayload = Joi.object({
     backgroundColor: Joi.string().pattern(/^#[0-9a-fA-F]{6}$/).optional().allow(null),
     backgroundGradient: Joi.string().max(500).optional().allow(null, ''),
     backgroundImage: Joi.string().max(2_000_000).optional().allow(null, ''),
-    sectionOrder: Joi.array().items(Joi.string().valid('matches', 'standings', 'topScorers', 'cards')).optional().allow(null),
-    sectionVisibility: Joi.object().pattern(Joi.string().valid('matches', 'standings', 'topScorers', 'cards'), Joi.boolean()).optional().allow(null),
+    sectionOrder: Joi.array().items(Joi.string().valid('matches', 'standings', 'topScorers', 'cards', 'sanctions')).optional().allow(null),
+    sectionVisibility: Joi.object().pattern(Joi.string().valid('matches', 'standings', 'topScorers', 'cards', 'sanctions'), Joi.boolean()).optional().allow(null),
   }).optional().allow(null).description('Custom colors and layout for public page'),
 });
 
@@ -93,6 +93,7 @@ export const tournamentCreatePayload = Joi.object({
   location: Joi.string().max(255).optional().allow('').description('Location'),
   isSingleVenue: Joi.boolean().optional().description('When true, all matches use one venue; teams do not add venues'),
   venueName: Joi.string().max(255).optional().allow('', null).description('Venue name when isSingleVenue is true'),
+  isPublic: Joi.boolean().optional().description('Public tournament (default false)'),
   ageCategories: Joi.array().items(ageCategorySchema).optional().description('Age categories (when categoryType is ages)'),
 });
 
@@ -122,16 +123,27 @@ export const tournamentWithAgeCategoriesSchema = tournamentSchema.keys({
 });
 
 // User management schemas
+/** Perfiles que asigna el super admin. El rol system_admin no se otorga desde la app. */
+const perfilesUsuario = {
+  name: Joi.string().trim().max(255).allow('').description('Display name'),
+  roleNames: Joi.array().items(Joi.string().valid('tournament_admin', 'team_admin', 'referee')).unique().description('Profiles'),
+  adminTournamentIds: Joi.array().items(Joi.string().uuid()).unique().description('Tournaments managed (profile tournament_admin)'),
+  refereeTournamentIds: Joi.array().items(Joi.string().uuid()).unique().description('Tournaments refereed (profile referee)'),
+  teamIds: Joi.array().items(Joi.string().uuid()).unique().description('Teams managed (profile team_admin)'),
+};
+
 export const userCreatePayload = Joi.object({
+  ...perfilesUsuario,
   email: emailSchema().description('User email'),
   password: Joi.string().min(8).required().description('Password'),
-  name: Joi.string().max(255).optional().allow('').description('Display name'),
-  roleNames: Joi.array().items(Joi.string().valid('system_admin', 'tournament_admin', 'team_admin')).optional().description('Roles to assign'),
+  roleNames: perfilesUsuario.roleNames.min(1).required(),
 });
 
-export const userUpdateRolesPayload = Joi.object({
-  roleNames: Joi.array().items(Joi.string().valid('system_admin', 'tournament_admin', 'team_admin')).required().description('Role names'),
-});
+export const userUpdatePayload = Joi.object({
+  ...perfilesUsuario,
+  password: Joi.string().min(8).optional().description('New password'),
+  isActive: Joi.boolean().optional().description('false blocks the account'),
+}).min(1);
 
 // Common
 export const uuidParam = Joi.object({
@@ -146,19 +158,25 @@ export const slugOrIdParam = Joi.object({
 export const teamCreatePayload = Joi.object({
   name: Joi.string().max(255).required().description('Team name'),
   description: Joi.string().max(500).optional().allow('').description('Team description'),
-  ownerEmail: Joi.string().email({ tlds: { allow: false } }).required().description('Email to invite team owner'),
+  ownerEmail: Joi.string().email({ tlds: { allow: false } }).optional().allow('').description('Email of an existing account that will manage the team'),
 });
 
 export const teamAddExistingPayload = Joi.object({
   teamId: Joi.string().uuid().required().description('ID of existing team to add'),
 });
 
-export const teamInvitePayload = Joi.object({
-  email: Joi.string().email({ tlds: { allow: false } }).required().description('Email to invite'),
+export const accountEmailPayload = Joi.object({
+  email: emailSchema().description('Email of an existing account'),
 });
 
-export const authRegisterByInvitePayload = authRegisterPayload.keys({
-  inviteToken: Joi.string().length(64).required().description('Invitation token from email'),
+export const teamUpdatePayload = Joi.object({
+  name: Joi.string().trim().min(1).max(255).optional().description('Team name'),
+  description: Joi.string().max(500).optional().allow('', null).description('Team description'),
+  logoUrl: Joi.valid(null).optional().description('null removes the logo; to change it use POST /teams/{id}/logo'),
+}).min(1);
+
+export const imageUploadPayload = Joi.object({
+  fileBase64: Joi.string().pattern(/^data:image\/(png|jpeg|webp|gif);base64,/).required().description('Image as a data URL'),
 });
 
 const playerDocumentItemSchema = Joi.object({
@@ -223,10 +241,6 @@ export const playerExtractFromDocumentPayload = Joi.object({
     .description('Optional hint for document type; default auto'),
 });
 
-export const inviteTokenParam = Joi.object({
-  token: Joi.string().length(64).required().description('Invitation token'),
-});
-
 // Match schemas
 export const matchCreatePayload = Joi.object({
   homeTeamId: Joi.string().uuid().required().description('Home team ID'),
@@ -267,6 +281,7 @@ export const matchUpdatePayload = Joi.object({
   awayScore: Joi.number().integer().min(0).allow(null).optional().description('Away team score'),
   status: Joi.string().valid('scheduled', 'played', 'suspended', 'cancelled').optional().description('Match status'),
   venueId: Joi.string().uuid().allow(null).optional().description('Venue ID (must belong to home team)'),
+  refereeId: Joi.string().uuid().allow(null).optional().description('Referee (must be assigned to the tournament)'),
   statistics: Joi.object().pattern(Joi.string(), Joi.number().integer().min(0)).optional()
     .description('Sport-specific match statistics (e.g. yellowCardsHome, redCardsAway)'),
   matchEvents: Joi.array().items(matchEventSchema).optional().allow(null)
@@ -334,4 +349,30 @@ export const matchIdParam = Joi.object({
 
 export const healthResponse = Joi.object({
   status: Joi.string().valid('OK').description('API status'),
+});
+
+// Sanciones a equipos
+const camposSancion = {
+  reason: Joi.string().trim().min(1).max(1000).description('Reason'),
+  amount: Joi.number().min(0).max(9999999999).allow(null).description('Fine amount'),
+  sanctionDate: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).description('Date (YYYY-MM-DD)'),
+  isPublic: Joi.boolean().description('true = anyone can see it; false = only admins and the sanctioned team'),
+};
+export const sanctionCreatePayload = Joi.object({
+  teamId: Joi.string().uuid().required(),
+  ...camposSancion,
+  reason: camposSancion.reason.required(),
+  sanctionDate: camposSancion.sanctionDate.required(),
+  isPublic: camposSancion.isPublic.required(),
+});
+export const sanctionUpdatePayload = Joi.object(camposSancion).min(1);
+
+// Programación por parte de los encargados
+export const scheduleDeadlinePayload = Joi.object({
+  deadlineAt: Joi.string().isoDate().allow(null).required().description('Deadline (ISO 8601); null removes it'),
+});
+export const matchSchedulePayload = Joi.object({
+  scheduledAt: Joi.string().isoDate().required().description('Match date/time (ISO 8601)'),
+  venueId: Joi.string().uuid().allow(null).optional().description('Venue of the home team'),
+  reason: Joi.string().trim().max(500).allow('', null).optional().description('Why the change is requested'),
 });

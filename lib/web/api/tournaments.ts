@@ -1,3 +1,4 @@
+import { MOSTRAR_PLANES } from '@shared/constants/funciones';
 import { apiRequest } from './client';
 
 export type AgeCategoryPayload = {
@@ -20,6 +21,7 @@ export type CreateTournamentPayload = {
   ageCategories?: AgeCategoryPayload[];
   standingsOrder?: string[] | null;
   logoUrl?: string | null;
+  isPublic?: boolean;
   publicPageColors?: {
     primary?: string;
     secondary?: string;
@@ -292,6 +294,6 @@ export async function broadcastMessageToTeams(
   );
 }
 
-/** El torneo tiene las funciones PRO: lo dice la API, o (datos viejos) ya tiene logo o colores. */
+/** El torneo tiene las funciones PRO: sin planes a la venta, todos; si no, lo dice la API o (datos viejos) ya tiene logo o colores. */
 export const esTorneoPro = (t?: Pick<Tournament, 'isPro' | 'logoUrl' | 'publicPageColors'> | null): boolean =>
-  !!(t?.isPro || t?.logoUrl || t?.publicPageColors);
+  !MOSTRAR_PLANES || !!(t?.isPro || t?.logoUrl || t?.publicPageColors);
