@@ -39,4 +39,20 @@ describe('uploadService con Supabase Storage', () => {
     const url = await uploadTournamentImage(PNG, 'logo', 'torneo-1');
     expect(url).toMatch(/^https:\/\/proyecto\.supabase\.co\/storage\/v1\/object\/public\/torneos\/tournaments\/torneo-1\/logo-[0-9a-f-]+\.png$/);
   });
+
+  it('si Supabase rechaza la clave, responde 502 y dice el motivo', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ message: 'Invalid API key' }), { status: 401 }));
+    await expect(uploadTournamentImage(PNG, 'logo', 'torneo-1')).rejects.toMatchObject({
+      message: expect.stringContaining('Invalid API key'),
+      output: { statusCode: 502 },
+    });
+  });
+
+  it('un tipo de imagen no permitido responde 400', async () => {
+    await expect(uploadTournamentImage('data:image/svg+xml;base64,AAAA', 'logo', 'torneo-1')).rejects.toMatchObject({
+      output: { statusCode: 400 },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

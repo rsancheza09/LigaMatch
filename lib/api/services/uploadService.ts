@@ -11,6 +11,7 @@ import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import type { Readable } from 'node:stream';
 import { randomUUID } from 'node:crypto';
+import Boom from '@hapi/boom';
 import { v2 as cloudinary } from 'cloudinary';
 
 const CLOUDINARY_URL = process.env.CLOUDINARY_URL;
@@ -37,18 +38,44 @@ export function isSupabaseStorageConfigured(): boolean {
 async function subirASupabase(bucket: string, publico: boolean, ruta: string, bytes: Buffer, mime: string): Promise<void> {
   const { base, key } = supabase();
   if (!base || !key) throw new Error('Supabase Storage no está configurado');
-  // Crea el bucket la primera vez; si ya existe, Supabase responde con error y se ignora.
-  await fetch(`${base}/storage/v1/bucket`, {
+  // Crea el bucket la primera vez; si ya existe, Supabase responde con error y solo importa si luego falla la subida.
+  const creado = await pedirASupabase(`${base}/storage/v1/bucket`, {
     method: 'POST',
     headers: cabecerasSupabase(key, { 'Content-Type': 'application/json' }),
     body: JSON.stringify({ id: bucket, name: bucket, public: publico }),
   });
-  const r = await fetch(`${base}/storage/v1/object/${bucket}/${ruta}`, {
+  const r = await pedirASupabase(`${base}/storage/v1/object/${bucket}/${ruta}`, {
     method: 'POST',
     headers: cabecerasSupabase(key, { 'Content-Type': mime, 'x-upsert': 'true' }),
     body: new Uint8Array(bytes),
   });
-  if (!r.ok) throw new Error(`No se pudo guardar el archivo en Supabase (${r.status})`);
+  if (!r.ok) {
+    console.error(`[storage] bucket ${bucket}: ${creado.status} ${creado.detalle} | archivo: ${r.status} ${r.detalle}`);
+    throw Boom.badGateway(`${ERROR_ALMACENAMIENTO} Supabase respondió: ${r.detalle || r.status}.`);
+  }
+}
+
+const ERROR_ALMACENAMIENTO = 'No se pudo guardar el archivo. Revise SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en Vercel.';
+
+/** Llama a Supabase Storage y devuelve el motivo del error, si lo hay. Supabase manda el código real dentro del cuerpo. */
+async function pedirASupabase(url: string, init: RequestInit): Promise<{ ok: boolean; status: number; detalle: string }> {
+  let r: Response;
+  try {
+    r = await fetch(url, init);
+  } catch (e) {
+    console.error('[storage] sin conexión con Supabase:', e);
+    throw Boom.badGateway(`${ERROR_ALMACENAMIENTO} No hubo conexión con Supabase.`);
+  }
+  if (r.ok) return { ok: true, status: r.status, detalle: '' };
+  const cuerpo = await r.text().catch(() => '');
+  let detalle = cuerpo;
+  try {
+    const json = JSON.parse(cuerpo) as { message?: string; error?: string };
+    detalle = json.message || json.error || cuerpo;
+  } catch {
+    // No era JSON: se usa el texto tal cual.
+  }
+  return { ok: false, status: r.status, detalle: detalle.slice(0, 200) };
 }
 
 /** Lee un archivo de jugador (`players/<nombre>`) de Supabase Storage o del disco local. */
@@ -137,7 +164,7 @@ export async function saveUploadedFile(
   ensureUploadDir();
   const forPhoto = documentType === 'photo';
   if (!isAllowedMime(mimeType, forPhoto)) {
-    throw new Error(
+    throw Boom.badRequest(
       `Tipo de archivo no permitido: ${mimeType}. ${forPhoto ? 'Use JPEG, PNG, GIF o WebP.' : 'Use PDF, Word o imágenes.'}`
     );
   }
@@ -169,7 +196,7 @@ export async function saveUploadedFileFromBase64(
   const isImage = ALLOWED_IMAGE_TYPES.includes(mimeType);
 
   if (!isAllowedMime(mimeType, forPhoto)) {
-    throw new Error(
+    throw Boom.badRequest(
       `Tipo de archivo no permitido: ${mimeType}. ${forPhoto ? 'Use JPEG, PNG, GIF o WebP.' : 'Use PDF, Word o imágenes.'}`
     );
   }
@@ -206,10 +233,10 @@ export async function uploadTournamentImage(
   if (!isSupabaseStorageConfigured()) {
     // En desarrollo no hace falta Supabase: la imagen queda guardada en la misma columna.
     if (process.env.NODE_ENV !== 'production' && dataUrlOrBase64.startsWith('data:image/')) return dataUrlOrBase64;
-    throw new Error('Configure CLOUDINARY_URL o Supabase Storage (SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY) para subir imágenes del torneo.');
+    throw Boom.serverUnavailable('Configure CLOUDINARY_URL o Supabase Storage (SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY) para subir imágenes del torneo.');
   }
   const mime = /^data:([^;]+);base64,/.exec(dataUrlOrBase64)?.[1] ?? 'image/png';
-  if (!ALLOWED_IMAGE_TYPES.includes(mime)) throw new Error(`Tipo de archivo no permitido: ${mime}. Use JPEG, PNG, GIF o WebP.`);
+  if (!ALLOWED_IMAGE_TYPES.includes(mime)) throw Boom.badRequest(`Tipo de archivo no permitido: ${mime}. Use JPEG, PNG, GIF o WebP.`);
   const buffer = Buffer.from(dataUrlOrBase64.replace(/^data:[^;]+;base64,/, ''), 'base64');
   // Nombre nuevo en cada subida para que el navegador no muestre la imagen anterior en caché.
   const ruta = `${folder}/${publicId}-${randomUUID()}${EXT_BY_MIME[mime] ?? '.png'}`;
