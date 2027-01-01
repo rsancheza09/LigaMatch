@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { crearCuenta, entrar, type Sesion } from "./ayudas";
+import { consultar, crearCuenta, entrar, type Sesion } from "./ayudas";
 
 const PIXEL =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -323,4 +323,49 @@ test("el calendario en celular muestra tres jornadas por página y abre en la ac
   await page.reload();
   await expect(jornada(4)).toBeVisible();
   await expect(jornada(1)).toHaveCount(0);
+});
+
+test("los datos de prueba se pueden poner en un torneo que ya existe y quitarse sin tocarlo", async ({ page, request }) => {
+  const { llamar, superAdmin, admin, torneo, local, visita, partido } = await preparar(request);
+  await llamar(superAdmin, "DELETE", "/demo", 204);
+  await llamar(superAdmin, "POST", "/demo", 409, { tournamentId: torneo.id }); // ya tiene partidos
+  expect(await llamar(superAdmin, "GET", "/demo", 200)).toEqual({ tournament: null, accounts: [] });
+
+  await llamar(admin, "DELETE", `/tournaments/${torneo.id}/matches/${partido.id}`, 200);
+  // Un límite que ya estaba puesto se respeta.
+  await consultar("insert into schedule_deadlines (tournament_id, round, deadline_at) values ($1, 4, $2)", [torneo.id, enDias(9)]);
+  const foto = async () => ({
+    torneo: await consultar("select * from tournaments where id = $1", [torneo.id]),
+    equipos: await consultar("select * from teams where tournament_id = $1 order by id", [torneo.id]),
+    inscritos: await consultar("select * from tournament_teams where tournament_id = $1 order by team_id", [torneo.id]),
+    admins: await consultar("select * from tournament_admins where tournament_id = $1 order by user_id", [torneo.id]),
+    arbitros: await consultar("select * from tournament_referees where tournament_id = $1 order by user_id", [torneo.id]),
+    limites: await consultar("select * from schedule_deadlines where tournament_id = $1 order by round", [torneo.id]),
+    partidos: await consultar("select * from matches where tournament_id = $1", [torneo.id]),
+  });
+  const antes = await foto();
+
+  await page.goto("/login");
+  await page.evaluate(({ headers, user }) => {
+    localStorage.setItem("ligamatch_token", headers.authorization.replace("Bearer ", ""));
+    localStorage.setItem("ligamatch_user", JSON.stringify(user));
+  }, superAdmin);
+  await page.goto(`/tournaments/${torneo.slug}`);
+  await page.getByRole("button", { name: "Ver como" }).click();
+  const grupo = page.getByRole("group", { name: "Datos de prueba" });
+  await expect(grupo.getByRole("combobox")).toHaveText(torneo.name);
+  await grupo.getByRole("button", { name: "Crear datos de prueba" }).click();
+  await expect(grupo.getByText(`Están en ${torneo.name}.`)).toBeVisible();
+  const durante = await foto();
+  expect(durante.torneo).toEqual(antes.torneo);
+  expect(durante.partidos).toHaveLength(12);
+  expect(durante.equipos.map((e) => (e as { id: string }).id)).toEqual(expect.arrayContaining([local.id, visita.id]));
+
+  await grupo.getByRole("button", { name: "Admin", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/tournaments/${torneo.slug}$`));
+  await expect(page.getByText("Estás viendo como Admin de prueba")).toBeVisible();
+  await expect(page.getByText("Halcones de Prueba").first()).toBeVisible();
+
+  await llamar(superAdmin, "DELETE", "/demo", 204);
+  expect(await foto()).toEqual(antes);
 });
