@@ -51,6 +51,34 @@ export const getDemo = () => apiRequest<DatosPrueba>('/demo');
 export const resetDemo = () => enviar<DatosPrueba>('POST', '/demo');
 export const deleteDemo = () => enviar<void>('DELETE', '/demo');
 
+// --- Filiales de LDA (super admin) ---
+export type Filial = { key: string; name: string };
+export type EquipoFilial = {
+  id: string;
+  name: string;
+  birthYears: number[];
+  playerCount: number;
+  registrations: Array<{ teamId: string; tournamentId: string; tournamentName: string }>;
+};
+export type JugadorFilial = { id: string; name: string; birthDate: string | null; hasIdDocument: boolean };
+export type CargaFilial = {
+  teamId: string;
+  teamName: string;
+  created: boolean;
+  added: number;
+  updated: number;
+  /** Ya están en otro equipo del torneo: no se agregaron. */
+  skipped: string[];
+  /** Siguen en el torneo, pero ya no en el equipo de la filial. */
+  missing: string[];
+};
+export const listAffiliates = () => apiRequest<Filial[]>('/affiliates');
+export const listAffiliateTeams = (key: string) => apiRequest<EquipoFilial[]>(`/affiliates/${key}/teams`);
+export const listAffiliatePlayers = (key: string, teamId: string) =>
+  apiRequest<JugadorFilial[]>(`/affiliates/${key}/teams/${teamId}/players`);
+export const registerAffiliateTeam = (key: string, teamId: string, tournamentId: string) =>
+  enviar<CargaFilial>('PUT', `/affiliates/${key}/teams/${teamId}/tournaments/${tournamentId}`);
+
 // --- Administradores y arbitraje de un torneo ---
 export type Persona = { id: string; name?: string | null; email: string; isActive?: boolean };
 export type PersonasTorneo = { admins: Persona[]; referees: Persona[] };

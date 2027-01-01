@@ -1,3 +1,4 @@
+export { AffiliatesSection } from './AffiliatesSection';
 export { EditTeamButton } from './EditTeamButton';
 export { PeopleList } from './PeopleList';
 export { RefereeMatches } from './RefereeMatches';

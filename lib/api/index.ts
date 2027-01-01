@@ -8,6 +8,7 @@ import HapiSwagger from 'hapi-swagger';
 import { authPlugin } from './auth/authPlugin';
 import { authRoutes } from './auth/authRoutes';
 import { demoRoutes } from './demo/demoRoutes';
+import { filialRoutes } from './filiales/filialRoutes';
 import { healthRoutes } from './health/healthRoutes';
 import { swaggerOptions } from './swagger/swaggerConfig';
 import { matchRoutes } from './matches/matchRoutes';
@@ -47,6 +48,7 @@ export const crearServidor = async (): Promise<Hapi.Server> => {
     scheduleRoutes,
     userRoutes,
     demoRoutes,
+    filialRoutes,
     notificationRoutes,
     messageRoutes,
   ];

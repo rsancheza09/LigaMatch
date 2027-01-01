@@ -19,6 +19,6 @@ export default defineConfig({
     url: `http://localhost:${PUERTO}/api/health`,
     reuseExistingServer: false,
     timeout: 120_000,
-    env: { NEXT_DIST_DIR: ".next-e2e", DATABASE_URL: DB, JWT_SECRET: "secreto-e2e" },
+    env: { NEXT_DIST_DIR: ".next-e2e", DATABASE_URL: DB, JWT_SECRET: "secreto-e2e", FILIAL_PALMARES_URL: "http://localhost:3299", FILIAL_PALMARES_TOKEN: "filial-e2e" },
   },
 });

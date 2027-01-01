@@ -58,7 +58,8 @@ import { AppBar } from '@components/AppBar';
 import { CreateTeamPage } from '@components/CreateTeamPage';
 import { CreateTournamentPage } from '@components/CreateTournamentPage';
 import { MOSTRAR_FUTSAL } from '@shared/constants/funciones';
-import { RefereeMatches, UsersSection } from '@components/Gestion';
+import { AffiliatesSection, RefereeMatches, UsersSection } from '@components/Gestion';
+import HubIcon from '@mui/icons-material/Hub';
 import ManageAccountsIcon from '@mui/icons-material/ManageAccounts';
 import SportsIcon from '@mui/icons-material/Sports';
 import { MyTournamentsPage } from '@components/MyTournamentsPage';
@@ -126,6 +127,7 @@ type DashboardSection =
   | 'exploreSoccer'
   | 'exploreFutsal'
   | 'users'
+  | 'affiliates'
   | 'referee'
   | 'profile';
 
@@ -455,7 +457,7 @@ export const DashboardPage = () => {
   const isTeamsViewFromNav = navState?.section === 'teams' && !!navState?.selectedTeamId;
   // El historial del navegador puede traer una sección que ya no está disponible
   const seccionOculta =
-    (['createTournament', 'users'].includes(section) && !puedeCrearTorneos) ||
+    (['createTournament', 'users', 'affiliates'].includes(section) && !puedeCrearTorneos) ||
     (section === 'createTeam' && !loadingTournaments && !administraTorneos) ||
     (section === 'referee' && !esArbitro) ||
     (section === 'messages' && !!user?.viewingAs) ||
@@ -481,7 +483,8 @@ export const DashboardPage = () => {
     ...(playersSectionTournaments.length > 0 ? [{ id: 'players' as const, label: t('dashboard.playersSection'), icon: <PeopleIcon /> }] : []),
     ...(user?.viewingAs ? [] : [{ id: 'messages' as const, label: t('dashboard.messages'), icon: <MailIcon /> }]),
     ...(puedeCrearTorneos
-      ? [{ id: 'users' as const, label: t('users.title'), icon: <ManageAccountsIcon /> },
+      ? [{ id: 'affiliates' as const, label: t('affiliates.title'), icon: <HubIcon /> },
+        { id: 'users' as const, label: t('users.title'), icon: <ManageAccountsIcon /> },
         { id: 'createTournament' as const, label: t('app.nav.createTournament'), icon: <AddCircleOutlineIcon /> }]
       : []),
     ...(administraTorneos ? [{ id: 'createTeam' as const, label: t('app.nav.createTeam'), icon: <GroupsIcon /> }] : []),
@@ -1662,6 +1665,7 @@ export const DashboardPage = () => {
                 }}
               />
             )}
+            {effectiveSection === 'affiliates' && <AffiliatesSection tournaments={myTournaments} />}
             {effectiveSection === 'users' && <UsersSection />}
             {effectiveSection === 'referee' && <RefereeMatches />}
             {effectiveSection === 'createTeam' && (

@@ -947,5 +947,31 @@
       "team_admin": "Teams they manage",
       "referee": "Tournaments they referee"
     }
+  },
+  "affiliates": {
+    "title": "LDA affiliates",
+    "help": "Teams from Liga Deportiva Alajuelense affiliates. When you add one to a tournament, its players load automatically from the affiliate's app.",
+    "born": "Born in {{years}}",
+    "players_one": "{{count}} player",
+    "players_other": "{{count}} players",
+    "noTeams": "This affiliate has no teams yet.",
+    "registeredIn": "Registered in",
+    "include": "Add to a tournament",
+    "includeTitle": "Add {{team}} to a tournament",
+    "tournament": "Tournament",
+    "noTournaments": "It is already in all your active tournaments.",
+    "playersToLoad": "Players to load",
+    "noIdDocument": "ID missing",
+    "noPlayers": "This team has no active players.",
+    "confirm": "Add team",
+    "refresh": "Refresh players",
+    "included": "{{team}} is now registered in {{tournament}}.",
+    "refreshed": "The players of {{team}} in {{tournament}} are up to date.",
+    "added_one": "{{count}} new player.",
+    "added_other": "{{count}} new players.",
+    "skipped": "Not added because they are already in another team of this tournament: {{names}}.",
+    "missing": "No longer in this affiliate team, but still registered in the tournament: {{names}}. Remove them from the team if they won't play.",
+    "viewTeam": "View team",
+    "retry": "Retry"
   }
 }

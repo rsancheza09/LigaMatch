@@ -88,6 +88,8 @@
     "scheduleInPast": "The match date must be in the future",
     "scheduleRequestNotFound": "Schedule request not found",
     "roundNotFound": "That round has no matches",
-    "staffRequestTargetMissing": "That person is no longer in the technical staff"
+    "staffRequestTargetMissing": "That person is no longer in the technical staff",
+    "affiliateNotFound": "Affiliate not found",
+    "affiliateUnavailable": "Could not reach the {{name}} app. Try again in a few minutes."
   }
 }

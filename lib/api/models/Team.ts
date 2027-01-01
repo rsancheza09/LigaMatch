@@ -20,6 +20,9 @@ export class Team extends Model {
   logoUrl?: string | null;
   ownerEmail?: string;
   description?: string;
+  /** Equipo traído de una filial (lib/api/filiales) y su id en la app de esa filial. */
+  affiliateKey?: string | null;
+  affiliateTeamId?: string | null;
   createdAt!: string;
   updatedAt!: string;
   // Relaciones cargadas con withGraphFetched (solo tipos).

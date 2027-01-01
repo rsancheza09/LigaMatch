@@ -22,6 +22,8 @@ export class Player extends Model {
   guardianPhone?: string | null;
   guardianEmail?: string | null;
   photoUrl?: string | null;
+  /** Id del jugador en la app de la filial de donde se cargó. */
+  affiliatePlayerId?: string | null;
   sortOrder!: number;
   /** 'active' = inscrito, 'unsubscribed' = desinscrito (soft delete). */
   status!: 'active' | 'unsubscribed';

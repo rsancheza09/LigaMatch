@@ -947,5 +947,31 @@
       "team_admin": "Equipos a su cargo",
       "referee": "Torneos donde arbitra"
     }
+  },
+  "affiliates": {
+    "title": "Filiales de LDA",
+    "help": "Equipos de las filiales de Liga Deportiva Alajuelense. Al incluir uno en un torneo, sus jugadores se cargan solos desde la aplicación de la filial.",
+    "born": "Nacidos en {{years}}",
+    "players_one": "{{count}} jugador",
+    "players_other": "{{count}} jugadores",
+    "noTeams": "Esta filial todavía no tiene equipos.",
+    "registeredIn": "Inscrito en",
+    "include": "Incluir en un torneo",
+    "includeTitle": "Incluir {{team}} en un torneo",
+    "tournament": "Torneo",
+    "noTournaments": "Ya está en todos tus torneos activos.",
+    "playersToLoad": "Jugadores que se cargarán",
+    "noIdDocument": "Falta la cédula",
+    "noPlayers": "Este equipo no tiene jugadores activos.",
+    "confirm": "Incluir equipo",
+    "refresh": "Actualizar jugadores",
+    "included": "{{team}} quedó inscrito en {{tournament}}.",
+    "refreshed": "Los jugadores de {{team}} en {{tournament}} están al día.",
+    "added_one": "{{count}} jugador nuevo.",
+    "added_other": "{{count}} jugadores nuevos.",
+    "skipped": "No se agregaron porque ya están en otro equipo de este torneo: {{names}}.",
+    "missing": "Ya no están en este equipo de la filial, pero siguen inscritos en el torneo: {{names}}. Si no van a jugar, quítalos en el equipo.",
+    "viewTeam": "Ver equipo",
+    "retry": "Reintentar"
   }
 }
