@@ -87,6 +87,8 @@
     "scheduleInPast": "La fecha del partido debe ser futura",
     "scheduleRequestNotFound": "Solicitud de programación no encontrada",
     "roundNotFound": "Esa jornada no tiene partidos",
-    "staffRequestTargetMissing": "Esa persona ya no está en el cuerpo técnico"
+    "staffRequestTargetMissing": "Esa persona ya no está en el cuerpo técnico",
+    "affiliateNotFound": "Filial no encontrada",
+    "affiliateUnavailable": "No se pudo conectar con la aplicación de {{name}}. Intenta de nuevo en unos minutos."
   }
 }

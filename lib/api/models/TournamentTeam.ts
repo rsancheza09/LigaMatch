@@ -15,8 +15,9 @@ export class TournamentTeam extends Model {
   groupId?: string | null;
   createdAt!: string;
   updatedAt!: string;
-  // Relación cargada con withGraphFetched (solo tipos).
+  // Relaciones cargadas con withGraphFetched (solo tipos).
   declare team?: Team;
+  declare tournament?: Tournament;
 
   static get relationMappings() {
     return {

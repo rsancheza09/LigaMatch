@@ -41,6 +41,14 @@ Sin `.env.local`, la app usa la base de `npm run db:reset`. Para cambiar algo, c
 
 Límite de Vercel: cada petición puede traer como máximo 4,5 MB, así que una foto o documento más grande que eso (unos 3 MB antes de pasarlo a base64) no se puede subir.
 
+## Filiales de LDA
+
+En el panel, el super admin tiene **Filiales de LDA**: los equipos de cada filial, para incluirlos en un torneo con sus jugadores. Las filiales están en `lib/api/filiales/filiales.ts`; por ahora, LDA Palmares, cuyos datos se leen de Ficha Tica (`/api/filial/equipos`) en el momento.
+
+- Se cargan nombre, apellidos, fecha de nacimiento y cédula; en torneos por edad, también la categoría que le toca a cada jugador. No se traen fotos ni datos de los encargados.
+- «Actualizar jugadores» agrega los nuevos y corrige los datos de los demás. No quita a nadie ni reinscribe a quien se quitó en el torneo.
+- Requiere `FILIAL_PALMARES_TOKEN` con el mismo valor en los dos proyectos de Vercel y, antes de publicar, `db/supabase/2027-01-filiales.sql`.
+
 ## Datos de prueba
 
 `npm run db:reset` (o `npm run db:seed`) crea usuarios y torneos de ejemplo.
