@@ -1018,12 +1018,7 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
                       {t('viewAs.title')}
                     </Button>
                   )}
-                  {verComoAbierto && (
-                    <ViewAsDialog
-                      tournamentId={tournament.id}
-                      onClose={(cambioDemo) => (cambioDemo ? window.location.reload() : setVerComoAbierto(false))}
-                    />
-                  )}
+                  {verComoAbierto && <ViewAsDialog onClose={() => setVerComoAbierto(false)} />}
                   <Button
                     variant="outlined"
                     size="small"
