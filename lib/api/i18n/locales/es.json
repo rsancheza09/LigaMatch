@@ -79,6 +79,7 @@
     "someTournamentsNotFound": "Algún torneo no existe",
     "someTeamsNotFound": "Algún equipo no existe",
     "demoInUse": "No se pueden borrar: una cuenta o un equipo de prueba está asignado a otro torneo. Quítalo de ahí primero.",
+    "demoRealMatches": "Este torneo ya tiene partidos. Los de prueba alterarían la tabla de posiciones y los goleadores; usa un torneo de prueba aparte.",
     "refereeNotInTournament": "El árbitro no está asignado a este torneo",
     "invalidImage": "Usa una imagen PNG, JPG, WebP o GIF",
     "sanctionNotFound": "Sanción no encontrada",

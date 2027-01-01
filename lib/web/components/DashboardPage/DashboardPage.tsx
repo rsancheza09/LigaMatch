@@ -59,6 +59,8 @@ import { CreateTeamPage } from '@components/CreateTeamPage';
 import { CreateTournamentPage } from '@components/CreateTournamentPage';
 import { MOSTRAR_FUTSAL } from '@shared/constants/funciones';
 import { RefereeMatches, UsersSection } from '@components/Gestion';
+import VisibilityIcon from '@mui/icons-material/Visibility';
+import { ViewAsDialog } from '@components/Gestion/ViewAs';
 import ManageAccountsIcon from '@mui/icons-material/ManageAccounts';
 import SportsIcon from '@mui/icons-material/Sports';
 import { MyTournamentsPage } from '@components/MyTournamentsPage';
@@ -151,6 +153,7 @@ export const DashboardPage = () => {
   const stateFromTeamsByTournament = (location.state as { fromTeamsByTournament?: boolean })?.fromTeamsByTournament;
   const statePlayersSectionTournamentId = (location.state as { playersSectionTournamentId?: string | null })?.playersSectionTournamentId;
   const statePlayersSectionTeamId = (location.state as { playersSectionTeamId?: string | null })?.playersSectionTeamId;
+  const [verComoAbierto, setVerComoAbierto] = useState(false);
   const [section, setSection] = useState<DashboardSection>(stateSection ?? 'overview');
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(stateConversation ?? null);
 
@@ -559,6 +562,12 @@ export const DashboardPage = () => {
             <ListItemText primary={label} primaryTypographyProps={{ fontWeight: 600 }} />
           </ListItemButton>
         ))}
+        {puedeCrearTorneos && (
+          <ListItemButton onClick={() => setVerComoAbierto(true)} sx={{ mx: 1, borderRadius: 2 }}>
+            <ListItemIcon sx={{ minWidth: 40, color: 'primary.main' }}><VisibilityIcon /></ListItemIcon>
+            <ListItemText primary={t('viewAs.title')} primaryTypographyProps={{ fontWeight: 600 }} />
+          </ListItemButton>
+        )}
       </List>
     </Box>
   );
@@ -570,6 +579,7 @@ export const DashboardPage = () => {
 
         <Box sx={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
           {/* Desktop: persistent sidebar */}
+          {verComoAbierto && <ViewAsDialog onClose={() => setVerComoAbierto(false)} />}
           {!isMobile && sidebarContent}
 
           {/* Mobile: drawer sidebar */}

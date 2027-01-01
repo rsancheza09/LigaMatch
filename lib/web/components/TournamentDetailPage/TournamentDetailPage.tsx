@@ -45,6 +45,7 @@ import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import DeleteIcon from '@mui/icons-material/Delete';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
+import VisibilityIcon from '@mui/icons-material/Visibility';
 import EditIcon from '@mui/icons-material/Edit';
 import GroupsIcon from '@mui/icons-material/Groups';
 import PauseCircleIcon from '@mui/icons-material/PauseCircle';
@@ -67,6 +68,7 @@ import { Link, useNavigate, useParams } from '@shared/navegacion';
 
 import { AppBar } from '@components/AppBar';
 import { LogoAndVisibility, SanctionsCard, ScheduleRulesCard, TournamentPeople } from '@components/Gestion';
+import { ViewAsDialog } from '@components/Gestion/ViewAs';
 import { getTournamentStaff, type PersonasTorneo } from '@shared/api/administracion';
 import {
   createMatch,
@@ -256,6 +258,8 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
   const { slugOrId: slugOrIdParam } = useParams<{ slugOrId: string }>();
   const slugOrId = slugOrIdProp ?? slugOrIdParam ?? '';
   const isLoggedIn = useSelector((state: RootState) => state.auth.isLoggedIn);
+  const esSuperAdmin = useSelector((state: RootState) => !!state.auth.user?.isSuperAdmin);
+  const [verComoAbierto, setVerComoAbierto] = useState(false);
   const userPlan = useSelector((state: RootState) => state.auth.user?.plan || 'free');
   const isPro = userPlan === 'pro' || userPlan === 'fullPro';
 
@@ -1009,6 +1013,17 @@ export const TournamentDetailPage = (props: TournamentDetailPageProps = {}) => {
 
               {isLoggedIn && tournament.isTournamentAdmin && (
                 <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
+                  {esSuperAdmin && (
+                    <Button variant="contained" size="small" startIcon={<VisibilityIcon />} onClick={() => setVerComoAbierto(true)}>
+                      {t('viewAs.title')}
+                    </Button>
+                  )}
+                  {verComoAbierto && (
+                    <ViewAsDialog
+                      tournamentId={tournament.id}
+                      onClose={(cambioDemo) => (cambioDemo ? window.location.reload() : setVerComoAbierto(false))}
+                    />
+                  )}
                   <Button
                     variant="outlined"
                     size="small"
