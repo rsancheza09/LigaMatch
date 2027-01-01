@@ -292,6 +292,9 @@ test("los datos de prueba se cargan y se limpian con SQL, y sirven para recorrer
   await consultar("update tournaments set name = $2 where id = $1", [torneo.id, `LDA ${randomUUID()}`]);
   await expect(consultar(cargar)).rejects.toThrow(/ya tiene partidos/);
   await llamar(superAdmin, "DELETE", `/tournaments/${torneo.id}/matches/${partido.id}`, 200);
+  // Como el torneo real: por edades, y con una categoría guardada con los años al revés.
+  await consultar("update tournaments set category_type = 'ages' where id = $1", [torneo.id]);
+  await consultar("insert into tournament_age_categories (tournament_id, name, min_birth_year, max_birth_year) values ($1, 'U17', 2011, 2010), ($1, 'U9', 2018, 2019)", [torneo.id]);
   // Un límite que ya estaba puesto se respeta.
   await consultar("insert into schedule_deadlines (tournament_id, round, deadline_at) values ($1, 4, $2)", [torneo.id, enDias(9)]);
 
@@ -311,6 +314,8 @@ test("los datos de prueba se cargan y se limpian con SQL, y sirven para recorrer
     [torneo.id],
   );
   expect(detalle).toHaveLength(12);
+  const anios = await consultar("select distinct birth_year from players where id::text like 'de300000-%' order by 1");
+  expect(anios).toEqual([{ birth_year: 2018 }, { birth_year: 2019 }]);
   expect(detalle.slice(0, 4).map((m) => [m.home_score, m.away_score, m.goles])).toEqual([[2, 1, 3], [1, 1, 2], [0, 1, 1], [2, 2, 4]]);
 
   await page.goto("/login");

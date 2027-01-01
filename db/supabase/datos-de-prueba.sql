@@ -30,7 +30,9 @@ begin
     raise exception 'El torneo "%" ya tiene partidos; los de prueba alterarían sus tablas.', torneo.name;
   end if;
   if torneo.category_type = 'ages' then
-    select * into categoria from public.tournament_age_categories where tournament_id = torneo.id order by min_birth_year limit 1;
+    -- Primero las que tienen bien el rango: hay categorías guardadas con los años al revés.
+    select * into categoria from public.tournament_age_categories where tournament_id = torneo.id
+    order by min_birth_year > max_birth_year, min_birth_year limit 1;
   end if;
 
   -- Sin contraseña válida: a estas cuentas solo se entra con "Ver como".
@@ -68,7 +70,7 @@ begin
   insert into public.players (id, team_id, name, first_name, last_name, birth_year, tournament_age_category_id, id_document_number, sort_order)
   select (p || lpad((1000 + e * 100 + n)::text, 12, '0'))::uuid, equipo[e], nombres[n] || ' ' || a.apellido, nombres[n], a.apellido,
     case when categoria.id is null then 1998 + n % 6
-      else categoria.min_birth_year + n % (categoria.max_birth_year - categoria.min_birth_year + 1) end,
+      else categoria.min_birth_year + n % (greatest(categoria.max_birth_year - categoria.min_birth_year, 0) + 1) end,
     categoria.id, 'PRUEBA-' || e || lpad(n::text, 2, '0'), n
   from generate_series(1, 4) e
   cross join generate_series(1, 11) n
