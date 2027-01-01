@@ -78,11 +78,11 @@ export const authSlice = createSlice({
 export const { setLoggedIn, logout, updateUser } = authSlice.actions;
 
 /** Cambia a la sesión de otra cuenta y guarda la propia. La página se recarga para no dejar datos del perfil anterior. */
-export function empezarVerComo(sesion: { token: string; user: AuthUser }, ruta = '/dashboard'): void {
+export function empezarVerComo(sesion: { token: string; user: AuthUser }): void {
   localStorage.setItem(PROPIA_KEY, JSON.stringify({ token: localStorage.getItem(TOKEN_KEY), user: getStoredUser() }));
   localStorage.setItem(TOKEN_KEY, sesion.token);
   localStorage.setItem(USER_KEY, JSON.stringify(sesion.user));
-  window.location.assign(ruta);
+  window.location.assign('/dashboard');
 }
 
 /** Vuelve a la sesión del super admin. Devuelve false si no hay ninguna guardada. */

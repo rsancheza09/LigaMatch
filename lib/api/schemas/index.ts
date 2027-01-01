@@ -145,10 +145,6 @@ export const userUpdatePayload = Joi.object({
   isActive: Joi.boolean().optional().description('false blocks the account'),
 }).min(1);
 
-export const demoPayload = Joi.object({
-  tournamentId: Joi.string().uuid().optional().description('Existing tournament to fill; without it, a separate demo tournament is created'),
-}).allow(null);
-
 // Common
 export const uuidParam = Joi.object({
   id: Joi.string().uuid().required().description('Resource ID'),

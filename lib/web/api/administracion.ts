@@ -42,17 +42,6 @@ export const updateUser = (id: string, datos: DatosUsuario) => enviar<Usuario>('
 
 export const viewAsUser = (id: string) => enviar<AuthResponse>('POST', `/users/${id}/view-as`);
 
-// --- Datos de prueba (super admin) ---
-export type DatosPrueba = {
-  /** separate: está en su propio torneo de prueba y no en uno que ya existía. */
-  tournament: { id: string; name: string; slug: string; separate: boolean } | null;
-  accounts: Array<{ id: string; name: string; role: Perfil }>;
-};
-export const getDemo = () => apiRequest<DatosPrueba>('/demo');
-/** Sin torneo, se crea uno de prueba aparte. */
-export const resetDemo = (tournamentId?: string) => enviar<DatosPrueba>('POST', '/demo', { tournamentId });
-export const deleteDemo = () => enviar<void>('DELETE', '/demo');
-
 // --- Administradores y arbitraje de un torneo ---
 export type Persona = { id: string; name?: string | null; email: string; isActive?: boolean };
 export type PersonasTorneo = { admins: Persona[]; referees: Persona[] };

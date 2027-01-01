@@ -823,20 +823,7 @@
     "empty": "There are no active accounts with this profile. Create one in Users.",
     "banner": "You are viewing as {{name}}",
     "realChanges": "The changes you make are really saved.",
-    "back": "Back to Super Admin",
-    "demoTitle": "Test data",
-    "demoMissing": "Create made-up teams, players, matches and requests, and one account for each profile. Team names end in \"de Prueba\" and everything can be deleted with one button.",
-    "demoReady": "They are in {{name}}. Enter with any profile:",
-    "demoCreate": "Create test data",
-    "demoReset": "Reset",
-    "demoDelete": "Delete test data",
-    "demoResetConfirm": "Changes made to the test teams are lost and they are created again in the chosen tournament.",
-    "demoDeleteConfirm": "The test teams with all their matches, the three accounts and the separate test tournament, if any, are deleted. Your tournaments and teams stay.",
-    "others": "Other accounts",
-    "demoTarget": "Tournament",
-    "demoSeparate": "Separate test tournament (private)",
-    "demoTargetHelp": "That tournament's own data does not change. If it is public, the test teams show on its page until you delete them.",
-    "demoMove": "Move them to this tournament"
+    "back": "Back to Super Admin"
   },
   "sanctions": {
     "title": "Team sanctions",

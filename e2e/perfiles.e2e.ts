@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { consultar, crearCuenta, entrar, type Sesion } from "./ayudas";
 
@@ -254,50 +255,6 @@ test("la página pública usa tarjetas en celular, y las sanciones solo salen co
   await expect(page.getByRole("columnheader", { name: "Jornada" })).toBeVisible();
 });
 
-test("el super admin crea datos de prueba y entra a cada perfil con un clic", async ({ page, request }) => {
-  const { llamar, superAdmin, admin, torneo } = await preparar(request);
-  await llamar(admin, "POST", "/demo", 403);
-  await llamar(admin, "DELETE", "/demo", 403);
-  await llamar(superAdmin, "DELETE", "/demo", 204);
-
-  await page.goto("/login");
-  await page.evaluate(({ token, user }) => {
-    localStorage.setItem("ligamatch_token", token);
-    localStorage.setItem("ligamatch_user", JSON.stringify(user));
-  }, { token: superAdmin.headers.authorization.slice(7), user: superAdmin.user });
-  const abrir = async () => {
-    await page.goto("/dashboard");
-    await page.getByRole("banner").getByRole("button", { name: /e2e-/ }).click();
-    await page.getByRole("menuitem", { name: "Ver como" }).click();
-  };
-  await abrir();
-  await page.getByRole("button", { name: "Crear datos de prueba" }).click();
-  for (const [perfil, nombre] of [["Admin", "Admin de prueba"], ["Encargado de Equipo", "Encargado de prueba"], ["Arbitraje", "Árbitro de prueba"]]) {
-    await page.getByRole("group", { name: "Datos de prueba" }).getByRole("button", { name: perfil, exact: true }).click();
-    await expect(page.getByText(`Estás viendo como ${nombre}`)).toBeVisible();
-    await page.getByRole("button", { name: "Volver a Super Admin" }).click();
-    await expect(page.getByRole("button", { name: "Usuarios" })).toBeVisible();
-    await abrir();
-  }
-
-  // Lo pendiente se puede decidir como en un torneo real.
-  const demo = await llamar(superAdmin, "GET", "/demo", 200);
-  const [cambio] = await llamar(superAdmin, "GET", `/tournaments/${demo.tournament.id}/schedule-requests`, 200);
-  await llamar(superAdmin, "POST", `/schedule-requests/${cambio.id}/approve`, 200);
-  expect(await llamar(superAdmin, "GET", `/tournaments/${demo.tournament.id}/sanctions`, 200)).toHaveLength(2);
-
-  // Una cuenta de prueba metida en un torneo real impide borrar; al quitarla, se borra solo lo de prueba.
-  const idAdmin = demo.accounts[0].id;
-  await llamar(superAdmin, "PATCH", `/users/${idAdmin}`, 200, { adminTournamentIds: [demo.tournament.id, torneo.id] });
-  await llamar(superAdmin, "DELETE", "/demo", 409);
-  await llamar(superAdmin, "PATCH", `/users/${idAdmin}`, 200, { adminTournamentIds: [demo.tournament.id] });
-  await page.getByRole("button", { name: "Borrar datos de prueba" }).click();
-  await page.getByRole("button", { name: "Borrar datos de prueba" }).click();
-  await expect(page.getByRole("button", { name: "Crear datos de prueba" })).toBeVisible();
-  expect(await llamar(superAdmin, "GET", "/demo", 200)).toEqual({ tournament: null, accounts: [] });
-  await llamar(superAdmin, "GET", `/tournaments/${torneo.slug}`, 200);
-});
-
 test("el calendario en celular muestra tres jornadas por página y abre en la actual", async ({ page, request }) => {
   const { llamar, admin, torneo, local, visita, partido } = await preparar(request);
   await llamar(admin, "PATCH", `/tournaments/${torneo.id}`, 200, { isPublic: true });
@@ -325,47 +282,58 @@ test("el calendario en celular muestra tres jornadas por página y abre en la ac
   await expect(jornada(1)).toHaveCount(0);
 });
 
-test("los datos de prueba se pueden poner en un torneo que ya existe y quitarse sin tocarlo", async ({ page, request }) => {
-  const { llamar, superAdmin, admin, torneo, local, visita, partido } = await preparar(request);
-  await llamar(superAdmin, "DELETE", "/demo", 204);
-  await llamar(superAdmin, "POST", "/demo", 409, { tournamentId: torneo.id }); // ya tiene partidos
-  expect(await llamar(superAdmin, "GET", "/demo", 200)).toEqual({ tournament: null, accounts: [] });
-
-  await llamar(admin, "DELETE", `/tournaments/${torneo.id}/matches/${partido.id}`, 200);
+test("los datos de prueba se cargan y se limpian con SQL, y sirven para recorrer los perfiles", async ({ page, request }) => {
+  const cargar = readFileSync("db/supabase/datos-de-prueba.sql", "utf8");
+  const limpiar = readFileSync("db/supabase/limpiar-datos-de-prueba.sql", "utf8");
+  await consultar(limpiar);
+  const { llamar, superAdmin, torneo, partido } = await preparar(request);
+  await consultar("update tournaments set name = 'Otro torneo' where name ilike '%LDA%'");
+  await expect(consultar(cargar)).rejects.toThrow(/un solo torneo/);
+  await consultar("update tournaments set name = $2 where id = $1", [torneo.id, `LDA ${randomUUID()}`]);
+  await expect(consultar(cargar)).rejects.toThrow(/ya tiene partidos/);
+  await llamar(superAdmin, "DELETE", `/tournaments/${torneo.id}/matches/${partido.id}`, 200);
   // Un límite que ya estaba puesto se respeta.
   await consultar("insert into schedule_deadlines (tournament_id, round, deadline_at) values ($1, 4, $2)", [torneo.id, enDias(9)]);
-  const foto = async () => ({
-    torneo: await consultar("select * from tournaments where id = $1", [torneo.id]),
-    equipos: await consultar("select * from teams where tournament_id = $1 order by id", [torneo.id]),
-    inscritos: await consultar("select * from tournament_teams where tournament_id = $1 order by team_id", [torneo.id]),
-    admins: await consultar("select * from tournament_admins where tournament_id = $1 order by user_id", [torneo.id]),
-    arbitros: await consultar("select * from tournament_referees where tournament_id = $1 order by user_id", [torneo.id]),
-    limites: await consultar("select * from schedule_deadlines where tournament_id = $1 order by round", [torneo.id]),
-    partidos: await consultar("select * from matches where tournament_id = $1", [torneo.id]),
-  });
+
+  const tablas = ["tournaments", "teams", "players", "users", "matches", "tournament_teams", "tournament_admins", "tournament_referees", "schedule_deadlines", "team_members", "team_sanctions"];
+  const foto = async () => {
+    const filas: Record<string, unknown> = {};
+    for (const x of tablas) filas[x] = await consultar(`select to_jsonb(x) f from ${x} x order by to_jsonb(x)::text`);
+    return filas;
+  };
   const antes = await foto();
+  await consultar(cargar);
+  await expect(consultar(cargar)).rejects.toThrow(/ya están cargados/);
+  await llamar(null, "POST", "/auth/login", 401, { email: "admin@prueba.invalid", password: "!" });
+
+  const detalle = await consultar<{ round: number; home_score: number; away_score: number; goles: number }>(
+    "select round, home_score, away_score, coalesce(jsonb_array_length(match_events), 0)::int goles from matches where tournament_id = $1 order by id",
+    [torneo.id],
+  );
+  expect(detalle).toHaveLength(12);
+  expect(detalle.slice(0, 4).map((m) => [m.home_score, m.away_score, m.goles])).toEqual([[2, 1, 3], [1, 1, 2], [0, 1, 1], [2, 2, 4]]);
 
   await page.goto("/login");
   await page.evaluate(({ headers, user }) => {
     localStorage.setItem("ligamatch_token", headers.authorization.replace("Bearer ", ""));
     localStorage.setItem("ligamatch_user", JSON.stringify(user));
   }, superAdmin);
-  await page.goto(`/tournaments/${torneo.slug}`);
-  await page.getByRole("button", { name: "Ver como" }).click();
-  const grupo = page.getByRole("group", { name: "Datos de prueba" });
-  await expect(grupo.getByRole("combobox")).toHaveText(torneo.name);
-  await grupo.getByRole("button", { name: "Crear datos de prueba" }).click();
-  await expect(grupo.getByText(`Están en ${torneo.name}.`)).toBeVisible();
-  const durante = await foto();
-  expect(durante.torneo).toEqual(antes.torneo);
-  expect(durante.partidos).toHaveLength(12);
-  expect(durante.equipos.map((e) => (e as { id: string }).id)).toEqual(expect.arrayContaining([local.id, visita.id]));
+  for (const [perfil, nombre] of [["Admin", "Admin de prueba"], ["Encargado de Equipo", "Encargado de prueba"], ["Arbitraje", "Árbitro de prueba"]]) {
+    await page.goto(`/tournaments/${torneo.slug}`);
+    await page.getByRole("button", { name: "Ver como" }).click();
+    const dialogo = page.getByRole("dialog");
+    await dialogo.getByRole("button", { name: perfil, exact: true }).click();
+    await dialogo.getByText(nombre, { exact: true }).click();
+    await expect(page.getByText(`Estás viendo como ${nombre}`)).toBeVisible();
+    await page.getByRole("button", { name: "Volver a Super Admin" }).click();
+    await expect(page.getByRole("button", { name: "Usuarios" })).toBeVisible();
+  }
 
-  await grupo.getByRole("button", { name: "Admin", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/tournaments/${torneo.slug}$`));
-  await expect(page.getByText("Estás viendo como Admin de prueba")).toBeVisible();
-  await expect(page.getByText("Halcones de Prueba").first()).toBeVisible();
-
-  await llamar(superAdmin, "DELETE", "/demo", 204);
+  // Lo pendiente se decide como en un torneo real, y la limpieza deja todo como estaba.
+  const [cambio] = await llamar(superAdmin, "GET", `/tournaments/${torneo.id}/schedule-requests`, 200);
+  await llamar(superAdmin, "POST", `/schedule-requests/${cambio.id}/approve`, 200);
+  const pedidos = await llamar(superAdmin, "GET", `/tournaments/${torneo.id}/player-change-requests`, 200);
+  for (const x of pedidos) await llamar(superAdmin, "POST", `/player-change-requests/${x.id}/approve`, 200);
+  await consultar(limpiar);
   expect(await foto()).toEqual(antes);
 });
