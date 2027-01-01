@@ -98,7 +98,13 @@ async function cargarJugadores(team: Team, tournamentId: string, jugadores: Juga
     } else if (ocupados.has(j.id) || (j.cedula && ocupados.has(j.cedula))) {
       skipped.push(name);
     } else {
-      const categoria = categorias.find((c) => birthYear !== undefined && c.minBirthYear <= birthYear && birthYear <= c.maxBirthYear);
+      // Hay torneos guardados con el año mínimo y el máximo al revés (2017 a 2016): se acepta cualquier orden.
+      const categoria = categorias.find(
+        (c) =>
+          birthYear !== undefined &&
+          Math.min(c.minBirthYear, c.maxBirthYear) <= birthYear &&
+          birthYear <= Math.max(c.minBirthYear, c.maxBirthYear)
+      );
       nuevos.push({ ...datos, teamId: team.id, tournamentAgeCategoryId: categoria?.id, sortOrder: ++orden, status: 'active' });
     }
   }

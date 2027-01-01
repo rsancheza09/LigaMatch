@@ -46,7 +46,7 @@ test("incluir un equipo de la filial carga sus jugadores y actualizar respeta lo
   };
   const torneo = await llamar("POST", "/tournaments", 201, {
     name: `Filiales ${randomUUID()}`, sport: "soccer", categoryType: "ages",
-    ageCategories: [{ name: "U11", minBirthYear: 2016, maxBirthYear: 2017 }],
+    ageCategories: [{ name: "U11", minBirthYear: 2017, maxBirthYear: 2016 }],
   });
   const ruta = (equipo: string) => `/affiliates/palmares/teams/${equipo}/tournaments/${torneo.id}`;
 

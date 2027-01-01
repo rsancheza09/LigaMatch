@@ -823,20 +823,7 @@
     "empty": "No hay cuentas activas con este perfil. Crea una en Usuarios.",
     "banner": "Estás viendo como {{name}}",
     "realChanges": "Los cambios que hagas se guardan de verdad.",
-    "back": "Volver a Super Admin",
-    "demoTitle": "Datos de prueba",
-    "demoMissing": "Crea equipos, jugadores, partidos y solicitudes inventados, y una cuenta para cada perfil. Los equipos llevan \"de Prueba\" en el nombre y todo se borra con un botón.",
-    "demoReady": "Están en {{name}}. Entra con el perfil que quieras:",
-    "demoCreate": "Crear datos de prueba",
-    "demoReset": "Dejar como nuevos",
-    "demoDelete": "Borrar datos de prueba",
-    "demoResetConfirm": "Se pierden los cambios hechos en los equipos de prueba y se crean de nuevo en el torneo elegido.",
-    "demoDeleteConfirm": "Se borran los equipos de prueba con todos sus partidos, las tres cuentas y el torneo de prueba, si es aparte. Tus torneos y equipos se quedan.",
-    "others": "Otras cuentas",
-    "demoTarget": "Torneo",
-    "demoSeparate": "Torneo de prueba aparte (privado)",
-    "demoTargetHelp": "Los datos de ese torneo no cambian. Si es público, los equipos de prueba se ven en su página hasta que los borres.",
-    "demoMove": "Pasarlos a este torneo"
+    "back": "Volver a Super Admin"
   },
   "sanctions": {
     "title": "Sanciones a equipos",
