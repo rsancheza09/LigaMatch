@@ -79,6 +79,7 @@
     "someTournamentsNotFound": "Some tournament does not exist",
     "someTeamsNotFound": "Some team does not exist",
     "demoInUse": "They cannot be deleted: a test account or team is assigned to another tournament. Remove it there first.",
+    "demoRealMatches": "This tournament already has matches. Test ones would change its standings and top scorers; use a separate test tournament.",
     "refereeNotInTournament": "The referee is not assigned to this tournament",
     "invalidImage": "Use a PNG, JPG, WebP or GIF image",
     "sanctionNotFound": "Sanction not found",
